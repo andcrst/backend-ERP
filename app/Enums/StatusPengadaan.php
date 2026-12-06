@@ -13,20 +13,24 @@ namespace App\Enums;
 enum StatusPengadaan: string
 {
     case Diajukan = 'DIAJUKAN';
+    case VerifikasiFinance = 'VERIFIKASI_FINANCE';
     case Disetujui = 'DISETUJUI';
     case Ditolak = 'DITOLAK';
     case Revisi = 'REVISI';
     case Diterima = 'DITERIMA';
+    case Selesai = 'SELESAI';
     case Ditutup = 'DITUTUP';
 
     public function label(): string
     {
         return match ($this) {
             self::Diajukan => 'Diajukan',
+            self::VerifikasiFinance => 'Verifikasi Finance',
             self::Disetujui => 'Disetujui',
             self::Ditolak => 'Ditolak',
             self::Revisi => 'Perlu Revisi',
             self::Diterima => 'Diterima',
+            self::Selesai => 'Selesai',
             self::Ditutup => 'Ditutup',
         };
     }
@@ -36,7 +40,7 @@ enum StatusPengadaan: string
      */
     public function dapatDiputuskan(): bool
     {
-        return $this === self::Diajukan;
+        return $this === self::Diajukan || $this === self::VerifikasiFinance;
     }
 
     /**
@@ -68,7 +72,7 @@ enum StatusPengadaan: string
      */
     public function final(): bool
     {
-        return $this === self::Ditutup || $this === self::Ditolak;
+        return $this === self::Ditutup || $this === self::Selesai || $this === self::Ditolak;
     }
 
     /**

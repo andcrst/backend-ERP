@@ -13,8 +13,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Pengadaan 4 tahap (D-19).
  *
- * Ajukan (GUDANG) → putuskan (FINANCE/OWNER) → terima (GUDANG, via
- * PenerimaanService) → tutup (FINANCE/OWNER).
+ * Multi-level approval (Gudang -> Finance -> Owner -> Gudang):
+ * Ajukan (GUDANG, DIAJUKAN) → verifikasi Finance (VERIFIKASI_FINANCE) →
+ * persetujuan Owner (DISETUJUI) → terima (GUDANG, via PenerimaanService) →
+ * tutup (FINANCE/OWNER).
  *
  * Aturan kunci:
  * - Gudang TIDAK boleh menyetujui/menutup pengadaannya sendiri (P5).
@@ -129,7 +131,12 @@ class PengadaanService
                 'tanggal_kebutuhan' => $data['tanggal_kebutuhan'] ?? $pengadaan->tanggal_kebutuhan,
                 'alasan' => $data['alasan'] ?? $pengadaan->alasan,
                 'id_penyetuju' => null,
+                'disetujui_finance_oleh' => null,
+                'tanggal_verifikasi_finance' => null,
+                'disetujui_owner_oleh' => null,
+                'tanggal_approval_owner' => null,
                 'catatan_keputusan' => null,
+                'catatan_penolakan' => null,
                 'diputuskan_at' => null,
             ])->save();
 
@@ -146,7 +153,7 @@ class PengadaanService
     }
 
     /**
-     * Putuskan pengajuan: SETUJUI / TOLAK / REVISI (FINANCE/OWNER).
+     * Putuskan pengajuan tahap Finance: DIAJUKAN -> VERIFIKASI_FINANCE / DITOLAK / REVISI.
      */
     public function putuskan(
         Pengadaan $pengadaan,
@@ -154,12 +161,56 @@ class PengadaanService
         ?string $catatan = null,
         ?int $idPenyetuju = null,
     ): Pengadaan {
-        if (! $pengadaan->status->dapatDiputuskan()) {
+        return $this->prosesKeputusan(
+            $pengadaan,
+            $keputusan,
+            StatusPengadaan::Diajukan,
+            StatusPengadaan::VerifikasiFinance,
+            $catatan,
+            $idPenyetuju,
+            isOwnerStage: false,
+        );
+    }
+
+    /**
+     * Putuskan pengajuan tahap Owner: VERIFIKASI_FINANCE -> DISETUJUI / DITOLAK / REVISI.
+     */
+    public function putuskanOwner(
+        Pengadaan $pengadaan,
+        KeputusanPengadaan $keputusan,
+        ?string $catatan = null,
+        ?int $idPenyetuju = null,
+    ): Pengadaan {
+        return $this->prosesKeputusan(
+            $pengadaan,
+            $keputusan,
+            StatusPengadaan::VerifikasiFinance,
+            StatusPengadaan::Disetujui,
+            $catatan,
+            $idPenyetuju,
+            isOwnerStage: true,
+        );
+    }
+
+    private function prosesKeputusan(
+        Pengadaan $pengadaan,
+        KeputusanPengadaan $keputusan,
+        StatusPengadaan $statusWajib,
+        StatusPengadaan $statusSetuju,
+        ?string $catatan,
+        ?int $idPenyetuju,
+        bool $isOwnerStage,
+    ): Pengadaan {
+        if ($pengadaan->status !== $statusWajib) {
             throw new ApiException(
-                'Pengadaan berstatus '.$pengadaan->status->label().' tidak dapat diputuskan.',
+                sprintf(
+                    'Pengadaan berstatus %s tidak dapat diputuskan pada tahap ini (harus %s).',
+                    $pengadaan->status->label(),
+                    $statusWajib->value,
+                ),
                 'VALIDATION_ERROR',
                 422,
-                ['status' => ['Hanya pengadaan DIAJUKAN yang dapat diputuskan.']],
+                ['status' => [sprintf('Hanya pengadaan %s yang dapat diputuskan.', $statusWajib->value)]],
             );
         }
 
@@ -170,7 +221,10 @@ class PengadaanService
                 'Alasan wajib diisi untuk penolakan atau permintaan revisi.',
                 'VALIDATION_ERROR',
                 422,
-                ['catatan' => ['Alasan wajib diisi.']],
+                [
+                    'catatan_penolakan' => ['Alasan wajib diisi.'],
+                    'catatan' => ['Alasan wajib diisi.'],
+                ],
             );
         }
 
@@ -185,15 +239,29 @@ class PengadaanService
             );
         }
 
-        return DB::transaction(function () use ($pengadaan, $keputusan, $catatan, $penyetuju): Pengadaan {
+        return DB::transaction(function () use ($pengadaan, $keputusan, $statusSetuju, $catatan, $penyetuju, $isOwnerStage): Pengadaan {
             $sebelum = ['status' => $pengadaan->status->value];
+            $statusBaru = $keputusan === KeputusanPengadaan::Setujui ? $statusSetuju : $keputusan->statusBaru();
+            $waktu = now();
 
-            $pengadaan->forceFill([
-                'status' => $keputusan->statusBaru()->value,
+            $updates = [
+                'status' => $statusBaru->value,
                 'id_penyetuju' => $penyetuju,
                 'catatan_keputusan' => $catatan,
-                'diputuskan_at' => now(),
-            ])->save();
+                'diputuskan_at' => $waktu,
+            ];
+
+            if ($keputusan === KeputusanPengadaan::Setujui && ! $isOwnerStage) {
+                $updates['disetujui_finance_oleh'] = $penyetuju;
+                $updates['tanggal_verifikasi_finance'] = $waktu;
+            } elseif ($keputusan === KeputusanPengadaan::Setujui && $isOwnerStage) {
+                $updates['disetujui_owner_oleh'] = $penyetuju;
+                $updates['tanggal_approval_owner'] = $waktu;
+            } elseif ($keputusan === KeputusanPengadaan::Tolak) {
+                $updates['catatan_penolakan'] = $catatan;
+            }
+
+            $pengadaan->forceFill($updates)->save();
 
             $this->audit->catat(
                 $keputusan === KeputusanPengadaan::Setujui
@@ -202,6 +270,7 @@ class PengadaanService
                 $pengadaan,
                 $sebelum,
                 [
+                    'tahap' => $isOwnerStage ? 'OWNER' : 'FINANCE',
                     'keputusan' => $keputusan->value,
                     'status' => $pengadaan->status->value,
                     'catatan' => $catatan,
@@ -209,7 +278,7 @@ class PengadaanService
                 $penyetuju,
             );
 
-            return $pengadaan->refresh()->load('item.produk', 'pengaju', 'penyetuju', 'supplier');
+            return $pengadaan->refresh()->load(Pengadaan::LIST_RELATIONS);
         });
     }
 

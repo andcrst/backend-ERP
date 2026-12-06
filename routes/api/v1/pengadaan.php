@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Finance\PengadaanController as PengadaanFinanceController;
 use App\Http\Controllers\Api\V1\Gudang\PenerimaanController;
 use App\Http\Controllers\Api\V1\Gudang\PengadaanController;
+use App\Http\Controllers\Api\V1\Owner\PengadaanController as PengadaanOwnerController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -50,9 +51,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::get('finance/pengadaan/{pengadaan}', [PengadaanFinanceController::class, 'show'])
         ->middleware('permission:pengadaan.view')->name('api.v1.finance.pengadaan.show');
 
-    Route::patch('finance/pengadaan/{pengadaan}/putuskan', [PengadaanFinanceController::class, 'putuskan'])
+    Route::match(['patch', 'post'], 'finance/pengadaan/{pengadaan}/putuskan', [PengadaanFinanceController::class, 'putuskan'])
         ->middleware('permission:pengadaan.setujui')->name('api.v1.finance.pengadaan.putuskan');
 
     Route::patch('finance/pengadaan/{pengadaan}/tutup', [PengadaanFinanceController::class, 'tutup'])
         ->middleware('permission:pengadaan.tutup')->name('api.v1.finance.pengadaan.tutup');
+
+    // --- Keputusan akhir oleh OWNER ---
+    Route::middleware('role:owner')->prefix('owner')->group(function (): void {
+        Route::get('pengadaan', [PengadaanOwnerController::class, 'index'])
+            ->middleware('permission:pengadaan.view')->name('api.v1.owner.pengadaan.index');
+        Route::match(['patch', 'post'], 'pengadaan/{pengadaan}/putuskan', [PengadaanOwnerController::class, 'putuskan'])
+            ->middleware('permission:pengadaan.setujui')->name('api.v1.owner.pengadaan.putuskan');
+    });
 });

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\JenisMutasiStok;
 use App\Enums\StatusDokumen;
+use App\Enums\StatusPengadaan;
 use App\Exceptions\ApiException;
 use App\Models\Penerimaan;
 use App\Models\Pengadaan;
@@ -40,12 +41,12 @@ class PenerimaanService
      */
     public function buat(Pengadaan $pengadaan, array $data, ?int $idPengguna = null): Penerimaan
     {
-        if (! $pengadaan->status->dapatDiterima()) {
+        if ($pengadaan->status !== StatusPengadaan::Disetujui) {
             throw new ApiException(
-                'Barang hanya dapat diterima untuk pengadaan yang sudah disetujui.',
+                'Penerimaan barang hanya dapat dilakukan untuk pengadaan yang telah disetujui Owner.',
                 'PENGAADAAN_BELUM_DISETUJUI',
                 422,
-                ['id_pengadaan' => ['Pengadaan belum disetujui.']],
+                ['id_pengadaan' => ['Pengadaan belum disetujui Owner.']],
             );
         }
 

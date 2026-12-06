@@ -22,15 +22,34 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'id_supplier',
     'id_pengaju',
     'id_penyetuju',
+    'disetujui_finance_oleh',
+    'tanggal_verifikasi_finance',
+    'disetujui_owner_oleh',
+    'tanggal_approval_owner',
     'status',
     'alasan',
     'catatan_keputusan',
+    'catatan_penolakan',
     'diputuskan_at',
     'diterima_at',
     'ditutup_at',
 ])]
 class Pengadaan extends Model
 {
+    /**
+     * Relasi standar untuk daftar pengadaan agar payload frontend lengkap tanpa fetch per ID.
+     *
+     * @var list<string>
+     */
+    public const LIST_RELATIONS = [
+        'pengaju:id,name',
+        'penyetuju:id,name',
+        'disetujuiFinanceOleh:id,name',
+        'disetujuiOwnerOleh:id,name',
+        'supplier:id_supplier,nama_supplier',
+        'item.produk',
+    ];
+
     protected $table = 'pengadaan';
 
     protected $primaryKey = 'id_pengadaan';
@@ -52,6 +71,8 @@ class Pengadaan extends Model
             'tanggal_pengadaan' => 'date',
             'tanggal_kebutuhan' => 'date',
             'status' => StatusPengadaan::class,
+            'tanggal_verifikasi_finance' => 'datetime',
+            'tanggal_approval_owner' => 'datetime',
             'diputuskan_at' => 'datetime',
             'diterima_at' => 'datetime',
             'ditutup_at' => 'datetime',
@@ -88,6 +109,22 @@ class Pengadaan extends Model
     public function penyetuju(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_penyetuju', 'id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function disetujuiFinanceOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_finance_oleh', 'id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function disetujuiOwnerOleh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'disetujui_owner_oleh', 'id');
     }
 
     /**

@@ -38,8 +38,19 @@ class PengadaanResource extends JsonResource
             'penyetuju' => $this->whenLoaded('penyetuju', fn () => $this->penyetuju === null
                 ? null
                 : ['id' => $this->penyetuju->id, 'name' => $this->penyetuju->name]),
+            'disetujui_finance_oleh' => $this->disetujui_finance_oleh,
+            'disetujui_finance_user' => $this->whenLoaded('disetujuiFinanceOleh', fn () => $this->disetujuiFinanceOleh === null
+                ? null
+                : ['id' => $this->disetujuiFinanceOleh->id, 'name' => $this->disetujuiFinanceOleh->name]),
+            'tanggal_verifikasi_finance' => $this->tanggal_verifikasi_finance?->toIso8601String(),
+            'disetujui_owner_oleh' => $this->disetujui_owner_oleh,
+            'disetujui_owner_user' => $this->whenLoaded('disetujuiOwnerOleh', fn () => $this->disetujuiOwnerOleh === null
+                ? null
+                : ['id' => $this->disetujuiOwnerOleh->id, 'name' => $this->disetujuiOwnerOleh->name]),
+            'tanggal_approval_owner' => $this->tanggal_approval_owner?->toIso8601String(),
             'alasan' => $this->alasan,
             'catatan_keputusan' => $this->catatan_keputusan,
+            'catatan_penolakan' => $this->catatan_penolakan,
             'diputuskan_at' => $this->diputuskan_at?->toIso8601String(),
             'diterima_at' => $this->diterima_at?->toIso8601String(),
             'ditutup_at' => $this->ditutup_at?->toIso8601String(),

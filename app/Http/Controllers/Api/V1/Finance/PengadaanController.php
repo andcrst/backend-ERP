@@ -30,7 +30,7 @@ class PengadaanController extends Controller
         $perPage = min((int) $request->query('per_page', 20), 100);
 
         $data = Pengadaan::query()
-            ->with('pengaju:id,name', 'penyetuju:id,name', 'supplier:id_supplier,nama_supplier')
+            ->with(Pengadaan::LIST_RELATIONS)
             ->withCount('item')
             ->betweenDates($request->query('dari'), $request->query('sampai'))
             ->when(
@@ -48,9 +48,10 @@ class PengadaanController extends Controller
     public function show(Pengadaan $pengadaan): JsonResponse
     {
         return ApiResponse::success(
-            new PengadaanResource($pengadaan->load(
-                'item.produk', 'pengaju', 'penyetuju', 'supplier', 'penerimaan',
-            )),
+            new PengadaanResource($pengadaan->load([
+                ...Pengadaan::LIST_RELATIONS,
+                'penerimaan',
+            ])),
         );
     }
 
@@ -62,7 +63,7 @@ class PengadaanController extends Controller
         $hasil = $this->pengadaan->putuskan(
             $pengadaan,
             KeputusanPengadaan::from($request->validated('keputusan')),
-            $request->validated('catatan'),
+            $request->catatanKeputusan(),
         );
 
         return ApiResponse::success(
