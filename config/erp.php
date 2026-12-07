@@ -74,4 +74,13 @@ return [
         'password' => env('ERP_OWNER_PASSWORD', 'password'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Payroll & insentif pengantaran
+    |--------------------------------------------------------------------------
+    */
+    'payroll' => [
+        'insentif_per_pengiriman' => (float) env('ERP_INSENTIF_PENGIRIMAN', 0),
+    ],
+
 ];

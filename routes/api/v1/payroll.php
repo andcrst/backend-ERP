@@ -1,0 +1,25 @@
+<?php
+
+use App\Http\Controllers\Api\V1\Finance\PayrollController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Modul Payroll & OPEX Gaji Karyawan
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    Route::middleware('role:finance|owner')->prefix('finance/payroll')->group(function (): void {
+        Route::get('/', [PayrollController::class, 'index'])->name('api.v1.finance.payroll.index');
+        Route::post('/generate', [PayrollController::class, 'generate'])->name('api.v1.finance.payroll.generate');
+        Route::get('/{payroll}', [PayrollController::class, 'show'])
+            ->whereNumber('payroll')
+            ->name('api.v1.finance.payroll.show');
+        Route::post('/{payroll}/bayar', [PayrollController::class, 'bayar'])
+            ->whereNumber('payroll')
+            ->name('api.v1.finance.payroll.bayar');
+    });
+
+    Route::get('user/payroll/history', [PayrollController::class, 'history'])
+        ->name('api.v1.user.payroll.history');
+});

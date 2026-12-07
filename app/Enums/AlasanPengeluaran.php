@@ -14,6 +14,7 @@ enum AlasanPengeluaran: string
     case Hilang = 'HILANG';
     case PakaiInternal = 'PAKAI_INTERNAL';
     case ReturSupplier = 'RETUR_SUPPLIER';
+    case GajiKaryawan = 'GAJI_KARYAWAN';
     case Lainnya = 'LAINNYA';
 
     public function label(): string
@@ -23,6 +24,7 @@ enum AlasanPengeluaran: string
             self::Hilang => 'Hilang',
             self::PakaiInternal => 'Pakai Internal',
             self::ReturSupplier => 'Retur ke Supplier',
+            self::GajiKaryawan => 'Gaji Karyawan',
             self::Lainnya => 'Lainnya',
         };
     }

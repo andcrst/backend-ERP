@@ -21,5 +21,6 @@ Route::prefix('v1')->group(function (): void {
     require __DIR__.'/api/v1/gudang.php';
     require __DIR__.'/api/v1/pengadaan.php';
     require __DIR__.'/api/v1/finance.php';
+    require __DIR__.'/api/v1/payroll.php';
     require __DIR__.'/api/v1/sistem.php';
 });

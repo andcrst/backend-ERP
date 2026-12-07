@@ -49,6 +49,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<Payroll, $this>
+     */
+    public function payrolls(): HasMany
+    {
+        return $this->hasMany(Payroll::class, 'user_id', 'id');
+    }
+
+    /**
      * Samakan role Spatie dengan kolom ENUM `role`.
      */
     public function syncRoleFromColumn(): void

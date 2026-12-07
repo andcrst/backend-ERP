@@ -41,6 +41,10 @@ class AuditService
 
     public const USER_NONAKTIF = 'USER_NONAKTIF';
 
+    public const PAYROLL_GENERATE = 'PAYROLL_GENERATE';
+
+    public const PAYROLL_BAYAR = 'PAYROLL_BAYAR';
+
     /**
      * Catat satu aksi.
      *

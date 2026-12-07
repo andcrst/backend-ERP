@@ -25,6 +25,7 @@ class PengeluaranResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'sudah_diposting' => $this->sudahDiposting(),
+            'total_nilai' => $this->total_nilai === null ? null : (float) $this->total_nilai,
             'id_pengguna' => $this->id_pengguna,
             'pengguna' => $this->whenLoaded('pengguna', fn () => $this->pengguna === null
                 ? null

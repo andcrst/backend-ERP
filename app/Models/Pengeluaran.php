@@ -23,6 +23,7 @@ use Illuminate\Support\Collection;
     'alasan',
     'id_pengguna',
     'status',
+    'total_nilai',
     'catatan',
     'posted_at',
 ])]
@@ -49,6 +50,7 @@ class Pengeluaran extends Model
             'tanggal_pengeluaran' => 'date',
             'alasan' => AlasanPengeluaran::class,
             'status' => StatusDokumen::class,
+            'total_nilai' => 'decimal:2',
             'posted_at' => 'datetime',
         ];
     }

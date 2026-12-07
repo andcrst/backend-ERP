@@ -53,6 +53,11 @@ class Pengaturan extends Model
                 'grup' => 'pengiriman',
                 'keterangan' => 'Biaya angkut default (ditanggung toko)',
             ],
+            'insentif_driver_per_antar' => [
+                'default' => (string) config('erp.payroll.insentif_per_pengiriman', 0),
+                'grup' => 'payroll',
+                'keterangan' => 'Tarif insentif driver per pengiriman selesai (Rp)',
+            ],
         ];
     }
 }

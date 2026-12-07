@@ -26,6 +26,7 @@ class UpdatePengaturanRequest extends FormRequest
             'prefix_struk' => ['sometimes', 'string', 'max:10', 'alpha_num'],
             'stok_minimum_default' => ['sometimes', 'integer', 'min:0'],
             'biaya_angkut_default' => ['sometimes', 'integer', 'min:0'],
+            'insentif_driver_per_antar' => ['sometimes', 'numeric', 'min:0'],
         ];
     }
 
@@ -42,6 +43,7 @@ class UpdatePengaturanRequest extends FormRequest
             'prefix_struk.alpha_num' => 'Prefix struk hanya huruf dan angka.',
             'stok_minimum_default.min' => 'Stok minimum tidak boleh negatif.',
             'biaya_angkut_default.min' => 'Biaya angkut tidak boleh negatif.',
+            'insentif_driver_per_antar.min' => 'Tarif insentif tidak boleh negatif.',
         ];
     }
 }
