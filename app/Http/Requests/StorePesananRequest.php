@@ -40,6 +40,11 @@ class StorePesananRequest extends FormRequest
             'referensi_pembayaran' => ['nullable', 'string', 'max:100'],
 
             'id_pelanggan' => ['nullable', 'integer', 'exists:pelanggan,id_pelanggan'],
+            'requires_delivery' => ['sometimes', 'boolean'],
+            'nama_penerima' => ['nullable', 'string', 'max:100'],
+            'telepon_penerima' => ['nullable', 'string', 'max:20'],
+            'alamat_tujuan' => ['nullable', 'string'],
+            'biaya_angkut' => ['sometimes', 'numeric', 'min:0'],
             'catatan' => ['nullable', 'string', 'max:1000'],
         ];
     }

@@ -8,6 +8,7 @@ use App\Enums\StatusDokumen;
 use App\Enums\StatusPayroll;
 use App\Exceptions\ApiException;
 use App\Models\Payroll;
+use App\Models\Pengiriman;
 use App\Models\Pengeluaran;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -41,27 +42,24 @@ class PayrollService
     {
         $this->pastikanPeriodeValid($month, $year);
 
-        $mulai = Carbon::create($year, $month, 1)->startOfMonth();
-        $selesai = $mulai->copy()->endOfMonth();
-
-        $jumlahPengantaran = (int) DB::table('audit_log')
-            ->join('detail_transaksi', 'detail_transaksi.id_detail', '=', 'audit_log.entitas_id')
-            ->join('transaksi', 'transaksi.id_transaksi', '=', 'detail_transaksi.id_transaksi')
-            ->whereNull('transaksi.deleted_at')
-            ->where('audit_log.id_pengguna', $userId)
-            ->where('audit_log.aksi', AuditService::BARANG_STATUS_UBAH)
-            ->where('audit_log.entitas_tipe', 'detail_transaksi')
-            ->whereBetween('audit_log.created_at', [$mulai, $selesai])
-            ->where('audit_log.data_sesudah->status_barang', StatusBarang::SudahDiantar->value)
-            ->distinct('audit_log.entitas_id')
-            ->count('audit_log.entitas_id');
-
         $tarif = max(0.0, (float) ($this->pengaturan->ambil('insentif_driver_per_antar') ?? 0));
+        $deliveries = Pengiriman::query()->where('driver_id', $userId)->where('status', 'DELIVERED')
+            ->whereYear('waktu_selesai', $year)->whereMonth('waktu_selesai', $month)
+            ->orderBy('waktu_selesai')->get(['id_pengiriman', 'nomor_pengiriman', 'waktu_selesai', 'insentif_driver']);
+        $jumlahPengantaran = $deliveries->count();
+        $list = $deliveries->map(fn (Pengiriman $item): array => [
+            'nomor_pengiriman' => $item->nomor_pengiriman,
+            'waktu_selesai' => $item->waktu_selesai?->toIso8601String(),
+            'insentif_driver' => (float) $item->insentif_driver ?: $tarif,
+        ])->all();
+        $total = round(array_sum(array_column($list, 'insentif_driver')), 2);
 
         return [
             'jumlah_pengantaran' => $jumlahPengantaran,
             'tarif_per_pengantaran' => $tarif,
-            'total_insentif' => round($jumlahPengantaran * $tarif, 2),
+            'total_insentif' => $total,
+            'jumlah_trip' => $jumlahPengantaran,
+            'riwayat_delivery' => $list,
         ];
     }
 
@@ -75,6 +73,7 @@ class PayrollService
         float $gajiPokok,
         float $potongan = 0.0,
         ?string $catatan = null,
+        ?float $manualInsentif = null,
     ): Payroll {
         $this->pastikanPeriodeValid($month, $year);
 
@@ -96,7 +95,8 @@ class PayrollService
             ]);
         }
 
-        return DB::transaction(function () use ($userId, $month, $year, $gajiPokok, $potongan, $catatan): Payroll {
+        if ($manualInsentif !== null && $manualInsentif < 0) throw new ApiException('Insentif tidak boleh negatif.', 'VALIDATION_ERROR', 422, ['total_insentif' => ['Insentif tidak boleh negatif.']]);
+        return DB::transaction(function () use ($userId, $month, $year, $gajiPokok, $potongan, $catatan, $manualInsentif): Payroll {
             $sudahAda = Payroll::query()
                 ->where('user_id', $userId)
                 ->where('periode_bulan', $month)
@@ -113,7 +113,7 @@ class PayrollService
                 );
             }
 
-            $totalInsentif = $this->calculateDriverIncentive($userId, $month, $year);
+            $totalInsentif = $manualInsentif ?? $this->calculateDriverIncentive($userId, $month, $year);
             $gajiBersih = round($gajiPokok + $totalInsentif - $potongan, 2);
 
             if ($gajiBersih < 0) {

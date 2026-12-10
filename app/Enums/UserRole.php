@@ -13,6 +13,7 @@ enum UserRole: string
     case Finance = 'FINANCE';
     case Gudang = 'GUDANG';
     case Kasir = 'KASIR';
+    case Driver = 'DRIVER';
 
     public function label(): string
     {
@@ -21,6 +22,7 @@ enum UserRole: string
             self::Finance => 'Finance',
             self::Gudang => 'Petugas Gudang',
             self::Kasir => 'Petugas Kasir',
+            self::Driver => 'Driver',
         };
     }
 
@@ -34,6 +36,7 @@ enum UserRole: string
             self::Finance => 'finance',
             self::Gudang => 'warehouse',
             self::Kasir => 'cashier',
+            self::Driver => 'driver',
         };
     }
 

@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\AssignPengirimanRequest;
+use App\Http\Requests\StorePengirimanPodRequest;
+use App\Models\DetailTransaksi;
+use App\Models\Pengiriman;
+use App\Services\AuditService;
+use App\Services\PenjualanService;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+class PengirimanController extends Controller
+{
+    public function __construct(private readonly AuditService $audit, private readonly PenjualanService $penjualan) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.pelanggan', 'driver:id,name'])
+            ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
+            ->when($request->query('driver_id'), fn ($q, $v) => $q->where('driver_id', $v))
+            ->when($request->query('search'), function ($q, $v): void {
+                $like = '%'.trim($v).'%';
+                $q->where(fn ($query) => $query->where('nomor_pengiriman', 'like', $like)->orWhereHas('transaksi', fn ($t) => $t->where('nomor_struk', 'like', $like)));
+            })->orderByDesc('id_pengiriman')->paginate(min((int) $request->query('per_page', 20), 100));
+        return ApiResponse::paginated($rows, 'Daftar pengiriman.');
+    }
+
+    public function driverQueue(Request $request): JsonResponse
+    {
+        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.pelanggan'])
+            ->where('driver_id', auth()->id())->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
+            ->orderBy('id_pengiriman')->paginate(min((int) $request->query('per_page', 20), 100));
+        return ApiResponse::paginated($rows, 'Daftar tugas pengiriman Anda.');
+    }
+
+    public function assign(AssignPengirimanRequest $request, int $id): JsonResponse
+    {
+        $delivery = Pengiriman::query()->findOrFail($id);
+        if ($delivery->status !== 'MENUNGGU_KURIR') return ApiResponse::error('Pengiriman tidak lagi menunggu kurir.', 'VALIDATION_ERROR', 422);
+        $driver = \App\Models\User::query()->findOrFail($request->validated('driver_id'));
+        if (($driver->role?->value ?? $driver->role) !== 'DRIVER' && ! $driver->hasRole('driver')) return ApiResponse::error('Pengguna harus memiliki role DRIVER.', 'VALIDATION_ERROR', 422, ['driver_id' => ['Role harus DRIVER.']]);
+        $before = ['driver_id' => $delivery->driver_id, 'insentif_driver' => (float) $delivery->insentif_driver];
+        $delivery->forceFill(['driver_id' => $driver->id, 'assigned_by' => auth()->id(), 'insentif_driver' => $request->validated('insentif_driver', $delivery->insentif_driver)])->save();
+        $this->audit->catat('PENGIRIMAN_ASSIGN', $delivery, $before, ['driver_id' => $driver->id, 'insentif_driver' => (float) $delivery->insentif_driver]);
+        return ApiResponse::success($delivery->load('driver:id,name'), 'Kurir berhasil ditugaskan.');
+    }
+
+    public function berangkat(int $id): JsonResponse
+    {
+        $delivery = Pengiriman::query()->findOrFail($id);
+        if ((int) $delivery->driver_id !== (int) auth()->id()) return ApiResponse::error('Pengiriman ini bukan tugas Anda.', 'FORBIDDEN', 403);
+        if ($delivery->status !== 'MENUNGGU_KURIR') return ApiResponse::error('Status pengiriman tidak valid untuk berangkat.', 'VALIDATION_ERROR', 422);
+        $delivery->forceFill(['status' => 'DALAM_PERJALANAN', 'waktu_berangkat' => now()])->save();
+        return ApiResponse::success($delivery, 'Pengiriman dimulai.');
+    }
+
+    public function pod(StorePengirimanPodRequest $request, int $id): JsonResponse
+    {
+        $delivery = Pengiriman::query()->with('transaksi.detail')->findOrFail($id);
+        if ((int) $delivery->driver_id !== (int) auth()->id()) return ApiResponse::error('Pengiriman ini bukan tugas Anda.', 'FORBIDDEN', 403);
+        if ($delivery->status !== 'DALAM_PERJALANAN') return ApiResponse::error('Pengiriman harus berstatus DALAM_PERJALANAN.', 'VALIDATION_ERROR', 422);
+        $signature = $request->validated('ttd_penerima');
+        if (is_string($signature) && str_starts_with($signature, 'data:image/')) {
+            if (! preg_match('#^data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)$#', $signature, $m)) throw ValidationException::withMessages(['ttd_penerima' => ['Tanda tangan harus berupa PNG/JPEG base64.']]);
+            $bytes = base64_decode($m[2], true);
+            if ($bytes === false) throw ValidationException::withMessages(['ttd_penerima' => ['Tanda tangan base64 tidak valid.']]);
+            $signaturePath = 'pod/'.uniqid('signature_', true).'.'.($m[1] === 'jpeg' ? 'jpg' : 'png');
+            Storage::disk('public')->put($signaturePath, $bytes);
+        } elseif ($signature instanceof \Illuminate\Http\UploadedFile && $signature->isValid() && in_array($signature->getMimeType(), ['image/png', 'image/jpeg'], true)) {
+            $signaturePath = $signature->store('pod', 'public');
+        } else {
+            throw ValidationException::withMessages(['ttd_penerima' => ['Tanda tangan wajib berupa file PNG/JPEG atau base64 yang valid.']]);
+        }
+        $photoPath = $request->file('foto_pod')->store('pod', 'public');
+        DB::transaction(function () use ($delivery, $photoPath, $signaturePath, $request): void {
+            $before = ['status' => $delivery->status];
+            foreach ($delivery->transaksi->detail as $item) {
+                if ($item->status_barang === 'MENUNGGU_DIANTAR' || $item->status_barang === 'GAGAL_DIANTAR') {
+                    $this->penjualan->ubahStatusBarang($delivery->transaksi, $item, \App\Enums\StatusBarang::SudahDiantar, (int) auth()->id(), $request->validated('catatan'));
+                }
+            }
+            $delivery->forceFill(['foto_pod' => $photoPath, 'ttd_penerima' => $signaturePath, 'catatan' => $request->validated('catatan'), 'status' => 'DELIVERED', 'waktu_selesai' => now()])->save();
+            $this->audit->catat('PENGIRIMAN_POD', $delivery, $before, ['status' => 'DELIVERED', 'foto_pod' => $photoPath, 'ttd_penerima' => $signaturePath]);
+        });
+        return ApiResponse::success($delivery->refresh(), 'Bukti pengiriman berhasil disimpan.');
+    }
+}

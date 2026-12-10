@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
@@ -103,6 +104,12 @@ class Transaksi extends Model
     public function detail(): HasMany
     {
         return $this->hasMany(DetailTransaksi::class, 'id_transaksi', 'id_transaksi');
+    }
+
+    /** @return HasOne<Pengiriman, $this> */
+    public function pengiriman(): HasOne
+    {
+        return $this->hasOne(Pengiriman::class, 'id_transaksi', 'id_transaksi');
     }
 
     /**

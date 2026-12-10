@@ -10,6 +10,7 @@ use App\Services\PayrollService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Manajemen penggajian karyawan (Finance/Owner) & riwayat slip gaji pribadi.
@@ -34,6 +35,7 @@ class PayrollController extends Controller
             (float) $data['gaji_pokok'],
             (float) ($data['total_potongan'] ?? 0),
             $data['catatan'] ?? null,
+            array_key_exists('total_insentif', $data) ? (float) $data['total_insentif'] : null,
         );
 
         return ApiResponse::success(new PayrollResource($slip), 'Draf slip gaji berhasil dibuat.', 201);
@@ -65,6 +67,21 @@ class PayrollController extends Controller
         return $this->daftar($request, (int) auth()->id(), 'Riwayat slip gaji Anda.');
     }
 
+    public function previewInsentif(Request $request): JsonResponse
+    {
+        $data = Validator::make($request->query(), [
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'bulan' => ['required', 'integer', 'between:1,12'],
+            'tahun' => ['required', 'integer', 'min:2000', 'max:2100'],
+        ])->validate();
+        $details = $this->payroll->rincianInsentif((int) $data['user_id'], (int) $data['bulan'], (int) $data['tahun']);
+        return ApiResponse::success([
+            'jumlah_trip' => $details['jumlah_trip'],
+            'total_insentif' => $details['total_insentif'],
+            'riwayat_delivery' => $details['riwayat_delivery'],
+        ], 'Pratinjau insentif pengiriman.');
+    }
+
     private function daftar(Request $request, ?int $userIdLock, string $pesan): JsonResponse
     {
         $perPage = min((int) $request->query('per_page', 20), 100);
@@ -80,7 +97,10 @@ class PayrollController extends Controller
             ->orderByDesc('periode_bulan')
             ->orderByDesc('id')
             ->paginate($perPage)
-            ->through(fn (Payroll $item) => new PayrollResource($item));
+            ->through(function (Payroll $item): PayrollResource {
+                $item->setAttribute('komponen_insentif', $this->payroll->rincianInsentif($item->user_id, $item->periode_bulan, $item->periode_tahun));
+                return new PayrollResource($item);
+            });
 
         return ApiResponse::paginated($data, $pesan);
     }

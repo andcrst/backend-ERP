@@ -26,6 +26,7 @@ class GeneratePayrollRequest extends FormRequest
             'periode_tahun' => ['required', 'integer', 'min:2000', 'max:2100'],
             'gaji_pokok' => ['required', 'numeric', 'min:0'],
             'total_potongan' => ['nullable', 'numeric', 'min:0'],
+            'total_insentif' => ['sometimes', 'numeric', 'min:0'],
             'catatan' => ['nullable', 'string', 'max:1000'],
         ];
     }

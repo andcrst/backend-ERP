@@ -55,6 +55,7 @@ class TransaksiResource extends JsonResource
             'perlu_diantar' => $this->perluDiantar(),
 
             'detail' => DetailTransaksiResource::collection($this->whenLoaded('detail')),
+            'pengiriman' => $this->whenLoaded('pengiriman'),
             'detail_count' => $this->whenCounted('detail'),
             'catatan' => $this->catatan,
             'created_at' => $this->created_at?->toIso8601String(),

@@ -51,6 +51,7 @@ class PayrollResource extends JsonResource
                 isset($this->komponen_insentif),
                 fn () => $this->komponen_insentif,
             ),
+            'riwayat_delivery' => $this->when(isset($this->komponen_insentif), $this->komponen_insentif['riwayat_delivery'] ?? []),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

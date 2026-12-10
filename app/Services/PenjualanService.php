@@ -9,6 +9,7 @@ use App\Enums\StatusPembayaran;
 use App\Exceptions\ApiException;
 use App\Models\DetailTransaksi;
 use App\Models\Pelanggan;
+use App\Models\Pengiriman;
 use App\Models\Stok;
 use App\Models\Transaksi;
 use Illuminate\Support\Facades\DB;
@@ -122,12 +123,34 @@ class PenjualanService
                     : null,
                 'referensi_pembayaran' => $data['referensi_pembayaran'] ?? null,
                 'kembalian' => $kembalian,
-                'biaya_angkut' => 0,
+                'biaya_angkut' => (int) ($data['biaya_angkut'] ?? 0),
                 'catatan' => $data['catatan'] ?? null,
             ]);
 
             foreach ($baris as $satu) {
                 DetailTransaksi::create($satu + ['id_transaksi' => $transaksi->id_transaksi]);
+            }
+
+            $perluKirim = (int) $transaksi->biaya_angkut > 0
+                || (bool) ($data['requires_delivery'] ?? false)
+                || collect($baris)->contains(fn (array $item): bool => $item['status_barang'] === StatusBarang::MenungguDiantar->value);
+            if ($perluKirim) {
+                $nama = $data['nama_penerima'] ?? $pelanggan?->nama_pelanggan;
+                $alamat = $data['alamat_tujuan'] ?? $pelanggan?->alamat;
+                if (! is_string($nama) || trim($nama) === '' || ! is_string($alamat) || trim($alamat) === '') {
+                    throw new ApiException('Nama penerima dan alamat tujuan wajib untuk pengiriman.', 'ALAMAT_WAJIB', 422, [
+                        'nama_penerima' => ['Nama penerima wajib diisi.'], 'alamat_tujuan' => ['Alamat tujuan wajib diisi.'],
+                    ]);
+                }
+                $insentif = max(0, (float) app(PengaturanService::class)->ambil('insentif_driver_per_antar'));
+                $transaksi->pengiriman()->create([
+                    'nama_penerima' => $nama,
+                    'telepon_penerima' => $data['telepon_penerima'] ?? $pelanggan?->telepon,
+                    'alamat_tujuan' => $alamat,
+                    'biaya_angkut' => $transaksi->biaya_angkut,
+                    'insentif_driver' => $insentif,
+                    'status' => 'MENUNGGU_KURIR',
+                ]);
             }
 
             $this->potongStok($potong, $transaksi, $idPengguna);
@@ -145,7 +168,7 @@ class PenjualanService
                 $idPengguna,
             );
 
-            return $transaksi->load('detail.produk', 'pengguna', 'pelanggan');
+            return $transaksi->load('detail.produk', 'pengguna', 'pelanggan', 'pengiriman');
         });
     }
 

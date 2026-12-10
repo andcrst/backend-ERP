@@ -77,6 +77,8 @@ class RolePermissionSeeder extends Seeder
             'pelanggan.view', 'pelanggan.create', 'pelanggan.update',
             'transaksi.view', 'transaksi.create',
         ],
+        // Driver hanya mengakses antrean dan POD melalui role middleware khusus.
+        'driver' => [],
     ];
 
     public function run(): void
