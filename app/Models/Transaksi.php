@@ -106,6 +106,16 @@ class Transaksi extends Model
         return $this->hasMany(DetailTransaksi::class, 'id_transaksi', 'id_transaksi');
     }
 
+    /**
+     * Alias kontrak API untuk detail barang (dipakai modul pengiriman/Flutter).
+     *
+     * @return HasMany<DetailTransaksi, $this>
+     */
+    public function detail_transaksi(): HasMany
+    {
+        return $this->detail();
+    }
+
     /** @return HasOne<Pengiriman, $this> */
     public function pengiriman(): HasOne
     {

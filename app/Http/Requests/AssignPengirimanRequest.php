@@ -10,6 +10,10 @@ class AssignPengirimanRequest extends FormRequest
     public function authorize(): bool { return true; }
     public function rules(): array
     {
-        return ['driver_id' => ['required', 'integer', Rule::exists('users', 'id')], 'insentif_driver' => ['sometimes', 'numeric', 'min:0']];
+        return [
+            // Opsional: bila kosong, pengiriman diambil sendiri oleh pengguna login (GUDANG).
+            'driver_id' => ['nullable', 'integer', Rule::exists('users', 'id')],
+            'insentif_driver' => ['sometimes', 'numeric', 'min:0'],
+        ];
     }
 }

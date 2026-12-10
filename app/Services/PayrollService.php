@@ -60,7 +60,11 @@ class PayrollService
         }
 
         $tarif = max(0.0, (float) ($this->pengaturan->ambil('insentif_gudang_per_aktivitas') ?? config('erp.payroll.insentif_per_pengiriman', 0)));
-        $deliveries = Pengiriman::query()->where('assigned_by', $userId)->where('status', 'DELIVERED')
+        // Pengiriman dihitung untuk petugas GUDANG baik yang mengambil sendiri
+        // (`driver_id`) maupun yang ditugaskan oleh petugas lain (`assigned_by`).
+        $deliveries = Pengiriman::query()
+            ->where(fn ($query) => $query->where('driver_id', $userId)->orWhere('assigned_by', $userId))
+            ->where('status', 'DELIVERED')
             ->whereYear('waktu_selesai', $year)->whereMonth('waktu_selesai', $month)
             ->orderBy('waktu_selesai')->get(['id_pengiriman', 'nomor_pengiriman', 'waktu_selesai', 'insentif_driver']);
         $jumlahPengantaran = $deliveries->count();

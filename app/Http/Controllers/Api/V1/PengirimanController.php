@@ -22,7 +22,7 @@ class PengirimanController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.pelanggan', 'driver:id,name'])
+        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.detail_transaksi', 'transaksi.pelanggan', 'driver:id,name,role'])
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->when($request->query('driver_id'), fn ($q, $v) => $q->where('driver_id', $v))
             ->when($request->query('search'), function ($q, $v): void {
@@ -34,7 +34,7 @@ class PengirimanController extends Controller
 
     public function driverQueue(Request $request): JsonResponse
     {
-        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.pelanggan'])
+        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.detail_transaksi', 'transaksi.pelanggan', 'driver:id,name,role'])
             ->where('driver_id', auth()->id())->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->orderBy('id_pengiriman')->paginate(min((int) $request->query('per_page', 20), 100));
         return ApiResponse::paginated($rows, 'Daftar tugas pengiriman Anda.');
@@ -43,13 +43,37 @@ class PengirimanController extends Controller
     public function assign(AssignPengirimanRequest $request, int $id): JsonResponse
     {
         $delivery = Pengiriman::query()->findOrFail($id);
-        if ($delivery->status !== 'MENUNGGU_KURIR') return ApiResponse::error('Pengiriman tidak lagi menunggu kurir.', 'VALIDATION_ERROR', 422);
-        $driver = \App\Models\User::query()->findOrFail($request->validated('driver_id'));
-        if (($driver->role?->value ?? $driver->role) !== 'DRIVER' && ! $driver->hasRole('driver')) return ApiResponse::error('Pengguna harus memiliki role DRIVER.', 'VALIDATION_ERROR', 422, ['driver_id' => ['Role harus DRIVER.']]);
+
+        // Bila driver_id tidak dikirim, pengguna GUDANG yang login mengambil sendiri.
+        $driverId = $request->validated('driver_id') ?? auth()->id();
+        $driver = \App\Models\User::query()->findOrFail($driverId);
+
+        $role = strtoupper((string) ($driver->role?->value ?? $driver->role));
+        if (! in_array($role, ['GUDANG', 'DRIVER'], true)) {
+            return ApiResponse::error(
+                'Pengguna harus memiliki role GUDANG atau DRIVER.',
+                'VALIDATION_ERROR',
+                422,
+                ['driver_id' => ['Role harus GUDANG atau DRIVER.']],
+            );
+        }
+
+        if ($delivery->driver_id !== null) {
+            return ApiResponse::error('Pengiriman ini sudah diambil oleh petugas lain.', 'VALIDATION_ERROR', 422);
+        }
+
+        if ($delivery->status !== 'MENUNGGU_KURIR') {
+            return ApiResponse::error('Pengiriman tidak lagi menunggu kurir.', 'VALIDATION_ERROR', 422);
+        }
+
         $before = ['driver_id' => $delivery->driver_id, 'insentif_driver' => (float) $delivery->insentif_driver];
-        $delivery->forceFill(['driver_id' => $driver->id, 'assigned_by' => auth()->id(), 'insentif_driver' => $request->validated('insentif_driver', $delivery->insentif_driver)])->save();
+        $delivery->forceFill([
+            'driver_id' => $driver->id,
+            'assigned_by' => auth()->id(),
+            'insentif_driver' => $request->validated('insentif_driver', $delivery->insentif_driver),
+        ])->save();
         $this->audit->catat('PENGIRIMAN_ASSIGN', $delivery, $before, ['driver_id' => $driver->id, 'insentif_driver' => (float) $delivery->insentif_driver]);
-        return ApiResponse::success($delivery->load('driver:id,name'), 'Kurir berhasil ditugaskan.');
+        return ApiResponse::success($delivery->load('driver:id,name,role'), 'Kurir berhasil ditugaskan.');
     }
 
     public function berangkat(int $id): JsonResponse
