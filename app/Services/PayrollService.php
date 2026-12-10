@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Penggajian karyawan & kalkulasi insentif pengantaran driver.
+ * Penggajian karyawan & kalkulasi insentif aktivitas gudang.
  */
 class PayrollService
 {
@@ -26,11 +26,17 @@ class PayrollService
     ) {}
 
     /**
-     * Hitung total komisi driver dari konfirmasi `SUDAH_DIANTAR` pada bulan/tahun tertentu.
+     * Hitung total insentif aktivitas selesai milik petugas gudang untuk periode tertentu.
      */
-    public function calculateDriverIncentive(int $userId, int $month, int $year): float
+    public function calculateWarehouseIncentive(int $userId, int $month, int $year): float
     {
         return (float) $this->rincianInsentif($userId, $month, $year)['total_insentif'];
+    }
+
+    /** Legacy alias retained for older callers. */
+    public function calculateDriverIncentive(int $userId, int $month, int $year): float
+    {
+        return $this->calculateWarehouseIncentive($userId, $month, $year);
     }
 
     /**
@@ -42,8 +48,19 @@ class PayrollService
     {
         $this->pastikanPeriodeValid($month, $year);
 
-        $tarif = max(0.0, (float) ($this->pengaturan->ambil('insentif_driver_per_antar') ?? 0));
-        $deliveries = Pengiriman::query()->where('driver_id', $userId)->where('status', 'DELIVERED')
+        $user = User::find($userId);
+        if (! $user || strtoupper((string) ($user->role?->value ?? $user->role)) !== 'GUDANG') {
+            return [
+                'jumlah_pengantaran' => 0,
+                'tarif_per_pengantaran' => 0.0,
+                'total_insentif' => 0.0,
+                'jumlah_trip' => 0,
+                'riwayat_delivery' => [],
+            ];
+        }
+
+        $tarif = max(0.0, (float) ($this->pengaturan->ambil('insentif_gudang_per_aktivitas') ?? config('erp.payroll.insentif_per_pengiriman', 0)));
+        $deliveries = Pengiriman::query()->where('assigned_by', $userId)->where('status', 'DELIVERED')
             ->whereYear('waktu_selesai', $year)->whereMonth('waktu_selesai', $month)
             ->orderBy('waktu_selesai')->get(['id_pengiriman', 'nomor_pengiriman', 'waktu_selesai', 'insentif_driver']);
         $jumlahPengantaran = $deliveries->count();
@@ -89,14 +106,16 @@ class PayrollService
             ]);
         }
 
-        if (! User::query()->whereKey($userId)->exists()) {
+        $user = User::find($userId);
+        if (! $user) {
             throw new ApiException('Karyawan tidak ditemukan.', 'NOT_FOUND', 404, [
                 'user_id' => ['Karyawan tidak ditemukan.'],
             ]);
         }
 
+        $isGudang = strtoupper((string) ($user->role?->value ?? $user->role)) === 'GUDANG';
         if ($manualInsentif !== null && $manualInsentif < 0) throw new ApiException('Insentif tidak boleh negatif.', 'VALIDATION_ERROR', 422, ['total_insentif' => ['Insentif tidak boleh negatif.']]);
-        return DB::transaction(function () use ($userId, $month, $year, $gajiPokok, $potongan, $catatan, $manualInsentif): Payroll {
+        return DB::transaction(function () use ($userId, $month, $year, $gajiPokok, $potongan, $catatan, $manualInsentif, $isGudang): Payroll {
             $sudahAda = Payroll::query()
                 ->where('user_id', $userId)
                 ->where('periode_bulan', $month)
@@ -113,7 +132,9 @@ class PayrollService
                 );
             }
 
-            $totalInsentif = $manualInsentif ?? $this->calculateDriverIncentive($userId, $month, $year);
+            $totalInsentif = $isGudang
+                ? ($manualInsentif ?? $this->calculateWarehouseIncentive($userId, $month, $year))
+                : 0.0;
             $gajiBersih = round($gajiPokok + $totalInsentif - $potongan, 2);
 
             if ($gajiBersih < 0) {

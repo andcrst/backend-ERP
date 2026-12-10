@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 */
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::middleware('role:finance|owner')->prefix('finance/payroll')->group(function (): void {
+        Route::get('/karyawan', [PayrollController::class, 'karyawan'])->name('api.v1.finance.payroll.karyawan');
         Route::get('/', [PayrollController::class, 'index'])->name('api.v1.finance.payroll.index');
         Route::get('/preview-insentif', [PayrollController::class, 'previewInsentif'])->name('api.v1.finance.payroll.preview_insentif');
         Route::post('/generate', [PayrollController::class, 'generate'])->name('api.v1.finance.payroll.generate');
