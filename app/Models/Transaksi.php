@@ -75,6 +75,16 @@ class Transaksi extends Model
     }
 
     /**
+     * Subtotal barang dari seluruh baris `detail_transaksi`.
+     */
+    public function subtotalBarang(): int
+    {
+        $detail = $this->relationLoaded('detail') ? $this->detail : $this->detail()->get();
+
+        return (int) $detail->sum('sub_total');
+    }
+
+    /**
      * Barang yang sudah keluar gudang (stok sudah dipotong).
      */
     public function totalBiayaAngkut(): int

@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * - Stok dipotong HANYA untuk barang berstatus `DIAMBIL` (B1/B2).
  * - `MENUNGGU_DIANTAR` belum menyentuh stok; stok berkurang saat gudang
  *   mengonfirmasi `SUDAH_DIANTAR` (lihat ubahStatusBarang).
- * - `biaya_angkut` DITANGGUNG TOKO: tidak masuk `total_pembayaran` (B6/D-32=B).
+ * - `total_pembayaran` = subtotal seluruh barang + `biaya_angkut` pengiriman.
  */
 class PenjualanService
 {
@@ -41,6 +41,11 @@ class PenjualanService
      *     jumlah_bayar?: float|int|string|null,
      *     referensi_pembayaran?: string|null,
      *     id_pelanggan?: int|null,
+     *     requires_delivery?: bool,
+     *     biaya_angkut?: int|float|string|null,
+     *     nama_penerima?: string|null,
+     *     telepon_penerima?: string|null,
+     *     alamat_tujuan?: string|null,
      *     catatan?: string|null
      * }  $data
      */
@@ -63,7 +68,7 @@ class PenjualanService
                 ->keyBy('id_produk')
                 ->all();
 
-            $total = 0;
+            $subtotalBarang = 0;
             $baris = [];
             $potong = [];
 
@@ -81,8 +86,7 @@ class PenjualanService
 
                 $subTotal = $jumlah * (int) $produk->harga;
 
-                // Biaya angkut di luar total (D-32=B): total hanya nilai barang.
-                $total += $subTotal;
+                $subtotalBarang += $subTotal;
 
                 $baris[] = [
                     'id_produk' => $produk->id_produk,
@@ -108,14 +112,17 @@ class PenjualanService
                 $this->mutasi->pastikanCukup($satu['produk'], $satu['jumlah']);
             }
 
-            [$statusBayar, $kembalian] = $this->hitungPembayaran($jenis, $total, $data['jumlah_bayar'] ?? null);
+            $biayaPengiriman = $this->hitungBiayaPengiriman($data, $baris);
+            $totalPembayaran = $subtotalBarang + $biayaPengiriman;
+
+            [$statusBayar, $kembalian] = $this->hitungPembayaran($jenis, $totalPembayaran, $data['jumlah_bayar'] ?? null);
 
             $transaksi = Transaksi::create([
                 'nomor_struk' => $this->nomor->struk(),
                 'id_pengguna' => $idPengguna ?? auth()->id(),
                 'id_pelanggan' => $pelanggan?->id_pelanggan,
                 'tanggal_transaksi' => now(),
-                'total_pembayaran' => $total,
+                'total_pembayaran' => $totalPembayaran,
                 'jenis_pembayaran' => $jenis->value,
                 'status_pembayaran' => $statusBayar->value,
                 'jumlah_bayar' => $jenis === JenisPembayaran::Tunai && ($data['jumlah_bayar'] ?? null) !== null
@@ -123,7 +130,7 @@ class PenjualanService
                     : null,
                 'referensi_pembayaran' => $data['referensi_pembayaran'] ?? null,
                 'kembalian' => $kembalian,
-                'biaya_angkut' => (int) ($data['biaya_angkut'] ?? 0),
+                'biaya_angkut' => $biayaPengiriman,
                 'catatan' => $data['catatan'] ?? null,
             ]);
 
@@ -131,7 +138,7 @@ class PenjualanService
                 DetailTransaksi::create($satu + ['id_transaksi' => $transaksi->id_transaksi]);
             }
 
-            $perluKirim = (int) $transaksi->biaya_angkut > 0
+            $perluKirim = $biayaPengiriman > 0
                 || (bool) ($data['requires_delivery'] ?? false)
                 || collect($baris)->contains(fn (array $item): bool => $item['status_barang'] === StatusBarang::MenungguDiantar->value);
             if ($perluKirim) {
@@ -147,7 +154,7 @@ class PenjualanService
                     'nama_penerima' => $nama,
                     'telepon_penerima' => $data['telepon_penerima'] ?? $pelanggan?->telepon,
                     'alamat_tujuan' => $alamat,
-                    'biaya_angkut' => $transaksi->biaya_angkut,
+                    'biaya_angkut' => $biayaPengiriman,
                     'insentif_driver' => $insentif,
                     'status' => 'MENUNGGU_KURIR',
                 ]);
@@ -240,7 +247,10 @@ class PenjualanService
     }
 
     /**
-     * Isi biaya angkut (oleh Petugas Gudang). D-32=B: tidak menambah total tagihan.
+     * Isi biaya angkut (oleh Petugas Gudang) dan sinkronkan total tagihan.
+     *
+     * `total_pembayaran` dihitung ulang dari subtotal barang + biaya angkut,
+     * kemudian status pembayaran & kembalian tunai ikut disesuaikan.
      */
     public function isiBiayaAngkut(Transaksi $transaksi, int $biayaAngkut, ?int $idPengguna = null): Transaksi
     {
@@ -259,15 +269,45 @@ class PenjualanService
             );
         }
 
-        $sebelum = ['biaya_angkut' => (int) $transaksi->biaya_angkut];
+        $sebelum = [
+            'biaya_angkut' => (int) $transaksi->biaya_angkut,
+            'total_pembayaran' => (float) $transaksi->total_pembayaran,
+        ];
 
-        $transaksi->forceFill(['biaya_angkut' => $biayaAngkut])->save();
+        $subtotalBarang = (int) $transaksi->detail()->sum('sub_total');
+        $totalPembayaran = $subtotalBarang + $biayaAngkut;
+
+        $jumlahBayar = $transaksi->jumlah_bayar !== null ? (float) $transaksi->jumlah_bayar : null;
+        $statusPembayaran = $transaksi->status_pembayaran;
+        $kembalian = (float) $transaksi->kembalian;
+
+        if ($transaksi->jenis_pembayaran === JenisPembayaran::Tunai && $jumlahBayar !== null) {
+            if ($jumlahBayar < $totalPembayaran) {
+                $statusPembayaran = StatusPembayaran::BelumLunas->value;
+                $kembalian = 0.0;
+            } else {
+                $statusPembayaran = StatusPembayaran::Lunas->value;
+                $kembalian = $jumlahBayar - $totalPembayaran;
+            }
+        }
+
+        $transaksi->forceFill([
+            'biaya_angkut' => $biayaAngkut,
+            'total_pembayaran' => $totalPembayaran,
+            'status_pembayaran' => $statusPembayaran,
+            'kembalian' => $kembalian,
+        ])->save();
+
+        $transaksi->pengiriman()->update(['biaya_angkut' => $biayaAngkut]);
 
         $this->audit->catat(
             AuditService::BIAYA_ANGKUT_UBAH,
             $transaksi,
             $sebelum,
-            ['biaya_angkut' => $biayaAngkut],
+            [
+                'biaya_angkut' => $biayaAngkut,
+                'total_pembayaran' => $totalPembayaran,
+            ],
             $idPengguna,
         );
 
@@ -392,6 +432,25 @@ class PenjualanService
     }
 
     /**
+     * Biaya pengiriman hanya dipakai bila transaksi memang memerlukan pengantaran.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<array{status_barang: string}>  $baris
+     */
+    private function hitungBiayaPengiriman(array $data, array $baris): int
+    {
+        $biaya = max(0, (int) ($data['biaya_angkut'] ?? 0));
+
+        $butuhPengiriman = $biaya > 0
+            || (bool) ($data['requires_delivery'] ?? false)
+            || collect($baris)->contains(
+                fn (array $item): bool => $item['status_barang'] === StatusBarang::MenungguDiantar->value,
+            );
+
+        return $butuhPengiriman ? $biaya : 0;
+    }
+
+    /**
      * @return array{0: StatusPembayaran, 1: float}
      */
     private function hitungPembayaran(JenisPembayaran $jenis, int $total, float|int|string|null $jumlahBayar): array
@@ -427,8 +486,8 @@ class PenjualanService
             return;
         }
 
-        // Biaya angkut boleh 0 (ditanggung toko) — namun kolom tetap wajib
-        // bernilai angka; default 0 sudah memenuhi aturan B7.
+        // Biaya angkut boleh 0 — namun kolom tetap wajib bernilai angka;
+        // default 0 sudah memenuhi aturan B7.
         if ($transaksi->biaya_angkut === null) {
             throw new ApiException(
                 'Biaya angkut wajib diisi sebelum barang dinyatakan sudah diantar.',

@@ -10,11 +10,11 @@ use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 
 /**
- * Akun pengujian RBAC untuk 5 peran operasional Dobrak Mandiri ERP.
+ * Akun pengujian RBAC untuk peran operasional Dobrak Mandiri ERP.
  *
- * Karena skema `users.role` menggunakan 4 nilai ENUM (OWNER, FINANCE, GUDANG, KASIR),
- * akun Kurir / Driver (Logistik) dipetakan ke `UserRole::Gudang` (`warehouse`)
- * yang membawahi modul pengantaran. Seeder bersifat idempoten.
+ * Skema `users.role` menggunakan 4 nilai ENUM (OWNER, FINANCE, GUDANG, KASIR).
+ * Seluruh aktivitas pengantaran dijalankan oleh akun `UserRole::Gudang`
+ * (`warehouse`), tanpa peran DRIVER terpisah. Seeder bersifat idempoten.
  */
 class RbacTestUserSeeder extends Seeder
 {
@@ -41,8 +41,8 @@ class RbacTestUserSeeder extends Seeder
                 'role' => UserRole::Gudang,
             ],
             [
-                'name' => 'Andi Driver',
-                'email' => 'driver@dobrakmandiri.id',
+                'name' => 'Andi Gudang',
+                'email' => 'gudang2@dobrakmandiri.id',
                 'password' => self::DEFAULT_PASSWORD,
                 'role' => UserRole::Gudang,
             ],

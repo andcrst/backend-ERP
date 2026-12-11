@@ -51,7 +51,7 @@ class Pengaturan extends Model
             'biaya_angkut_default' => [
                 'default' => (string) config('erp.biaya_angkut.default', 0),
                 'grup' => 'pengiriman',
-                'keterangan' => 'Biaya angkut default (ditanggung toko)',
+                'keterangan' => 'Biaya angkut default yang ditagihkan ke pelanggan',
             ],
             'insentif_gudang_per_aktivitas' => [
                 'default' => (string) config('erp.payroll.insentif_per_pengiriman', 0),
@@ -61,7 +61,7 @@ class Pengaturan extends Model
             'insentif_driver_per_antar' => [
                 'default' => (string) config('erp.payroll.insentif_per_pengiriman', 0),
                 'grup' => 'payroll',
-                'keterangan' => 'Tarif insentif driver per pengiriman selesai (Rp)',
+                'keterangan' => 'Tarif insentif petugas gudang per pengiriman selesai (Rp)',
             ],
         ];
     }

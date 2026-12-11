@@ -77,8 +77,6 @@ class RolePermissionSeeder extends Seeder
             'pelanggan.view', 'pelanggan.create', 'pelanggan.update',
             'transaksi.view', 'transaksi.create',
         ],
-        // Driver hanya mengakses antrean dan POD melalui role middleware khusus.
-        'driver' => [],
     ];
 
     public function run(): void
@@ -100,6 +98,21 @@ class RolePermissionSeeder extends Seeder
 
         if ($manager !== null && $manager->users()->count() === 0) {
             $manager->delete();
+        }
+
+        // Role `driver` juga sudah tidak dipakai. Pindahkan pengguna yang masih
+        // memakainya ke `warehouse`, lalu hapus role lama agar tidak ada sisa
+        // dependensi ke peran DRIVER.
+        $driver = Role::query()->where('name', 'driver')->where('guard_name', 'web')->first();
+
+        if ($driver !== null) {
+            $warehouse = Role::findOrCreate('warehouse', 'web');
+
+            foreach ($driver->users()->get() as $user) {
+                $user->syncRoles([$warehouse]);
+            }
+
+            $driver->delete();
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

@@ -147,7 +147,6 @@ class PengirimanGudangFlowTest extends TestCase
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         Role::findOrCreate('warehouse', 'web');
-        Role::findOrCreate('driver', 'web');
         Role::findOrCreate('finance', 'web');
         Role::findOrCreate('owner', 'web');
     }
@@ -167,7 +166,6 @@ class PengirimanGudangFlowTest extends TestCase
         $gudang = $this->makeUser('Gudang Satu', 'gudang1@example.test', 'GUDANG', 'warehouse');
         $gudangLain = $this->makeUser('Gudang Dua', 'gudang2@example.test', 'GUDANG', 'warehouse');
         $finance = $this->makeUser('Finance Satu', 'finance@example.test', 'FINANCE', 'finance');
-        $driver = $this->makeUser('Driver Satu', 'driver@example.test', 'DRIVER', 'driver');
 
         $transaksiId = $this->makeTransaksi($gudang->id, 'INV-001');
         $pengirimanId = $this->makePengiriman($transaksiId, 7500);
@@ -207,14 +205,14 @@ class PengirimanGudangFlowTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('message', 'Pengiriman ini sudah diambil oleh petugas lain.');
 
-        // 2b) Target dengan role selain GUDANG/DRIVER ditolak.
+        // 2b) Target dengan role selain GUDANG ditolak.
         $otherTransaksi = $this->makeTransaksi($gudang->id, 'INV-003');
         $otherDelivery = $this->makePengiriman($otherTransaksi, 0);
 
         $this->actingAs($gudang, 'sanctum')
             ->postJson("/api/v1/gudang/pengiriman/{$otherDelivery}/assign", ['driver_id' => $finance->id])
             ->assertStatus(422)
-            ->assertJsonPath('errors.driver_id.0', 'Role harus GUDANG atau DRIVER.');
+            ->assertJsonPath('errors.driver_id.0', 'Role harus GUDANG.');
 
         // 3) Berangkat.
         $this->actingAs($gudang, 'sanctum')
@@ -270,13 +268,13 @@ class PengirimanGudangFlowTest extends TestCase
             ->assertJsonPath('data.gaji_bersih', 1007500);
 
         // 6) Role non-GUDANG tetap tanpa insentif walau punya pengiriman selesai.
-        $driverTransaksi = $this->makeTransaksi($gudang->id, 'INV-002');
-        $driverDelivery = $this->makePengiriman($driverTransaksi, 4000, $driver->id, 'DELIVERED');
+        $nonGudangTransaksi = $this->makeTransaksi($gudang->id, 'INV-002');
+        $nonGudangDelivery = $this->makePengiriman($nonGudangTransaksi, 4000, $finance->id, 'DELIVERED');
 
-        $this->assertDatabaseHas('pengiriman', ['id_pengiriman' => $driverDelivery, 'driver_id' => $driver->id]);
+        $this->assertDatabaseHas('pengiriman', ['id_pengiriman' => $nonGudangDelivery, 'driver_id' => $finance->id]);
 
         $this->actingAs($finance, 'sanctum')
-            ->getJson("/api/v1/finance/payroll/preview-insentif?user_id={$driver->id}&bulan=12&tahun=2026")
+            ->getJson("/api/v1/finance/payroll/preview-insentif?user_id={$finance->id}&bulan=12&tahun=2026")
             ->assertOk()
             ->assertJsonPath('data.total_insentif', 0);
     }

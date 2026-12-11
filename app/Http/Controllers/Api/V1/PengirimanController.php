@@ -49,12 +49,12 @@ class PengirimanController extends Controller
         $driver = \App\Models\User::query()->findOrFail($driverId);
 
         $role = strtoupper((string) ($driver->role?->value ?? $driver->role));
-        if (! in_array($role, ['GUDANG', 'DRIVER'], true)) {
+        if ($role !== 'GUDANG') {
             return ApiResponse::error(
-                'Pengguna harus memiliki role GUDANG atau DRIVER.',
+                'Pengguna harus memiliki role GUDANG.',
                 'VALIDATION_ERROR',
                 422,
-                ['driver_id' => ['Role harus GUDANG atau DRIVER.']],
+                ['driver_id' => ['Role harus GUDANG.']],
             );
         }
 

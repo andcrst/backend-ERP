@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * - `id_pelanggan`: relasi pelanggan (antar/berulang).
  * - `status_pembayaran`, `jumlah_bayar`: DP / tempo.
  * - `referensi_pembayaran`: OPSIONAL (D-08=B).
- * - `biaya_angkut`: D-31 + D-32=B — pengeluaran, DI LUAR total_pembayaran.
+ * - `biaya_angkut`: biaya pengiriman, DITAMBAHKAN ke total_pembayaran.
  */
 return new class extends Migration
 {

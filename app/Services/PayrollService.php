@@ -33,12 +33,6 @@ class PayrollService
         return (float) $this->rincianInsentif($userId, $month, $year)['total_insentif'];
     }
 
-    /** Legacy alias retained for older callers. */
-    public function calculateDriverIncentive(int $userId, int $month, int $year): float
-    {
-        return $this->calculateWarehouseIncentive($userId, $month, $year);
-    }
-
     /**
      * Rincian komponen komisi pengantaran untuk detail slip gaji.
      *
@@ -85,7 +79,7 @@ class PayrollService
     }
 
     /**
-     * Buat draf slip gaji bulanan (menghitung insentif driver otomatis & gaji bersih).
+     * Buat draf slip gaji bulanan (menghitung insentif pengantaran otomatis & gaji bersih).
      */
     public function generateMonthlyPayroll(
         int $userId,

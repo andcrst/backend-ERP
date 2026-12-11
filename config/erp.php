@@ -43,12 +43,12 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Biaya angkut (D-31 + D-32=B)
+    | Biaya angkut / pengiriman
     |--------------------------------------------------------------------------
-    | Ditanggung toko: TIDAK masuk total_pembayaran, dicatat sebagai pengeluaran.
+    | Ditagihkan ke pelanggan: masuk total_pembayaran bersama subtotal barang.
     */
     'biaya_angkut' => [
-        'ditanggung_toko' => true,
+        'ditanggung_toko' => false,
         'default' => 0,
     ],
 

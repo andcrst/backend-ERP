@@ -174,7 +174,8 @@ disembunyikan di frontend.
 6. **Stok minus ditolak** — `422 STOK_TIDAK_CUKUP` + rollback seluruh transaksi.
 7. **`kembalian` hanya untuk TUNAI**; QRIS/TRANSFER selalu `0`. Uang tunai kurang ditolak
    `422 PEMBAYARAN_KURANG` — tidak dianggap uang muka.
-8. **`biaya_angkut` di luar `total_pembayaran`** — ditanggung toko, tidak ditagihkan ke pelanggan.
+8. **`total_pembayaran` = subtotal barang + `biaya_angkut`** — biaya pengiriman ikut ditagihkan
+   ke pelanggan dan disinkronkan ke record `pengiriman`.
 9. **Barang tidak boleh diterima tanpa pengadaan disetujui** —
    `422 PENGAADAAN_BELUM_DISETUJUI`.
 10. **Pemisahan tugas** — pengaju pengadaan tidak boleh menyetujui pengadaannya sendiri;
@@ -345,7 +346,8 @@ mutasi `SALDO_AWAL`).
 | DELETE | `/kasir/pesanan/{id_transaksi}` | `transaksi.void` | Batalkan (**OWNER saja**) |
 | GET | `/kasir/tugas-antar` | `stok.mutasi` | Tugas pengantaran (**GUDANG**) |
 | PATCH | `/kasir/pesanan/{id_transaksi}/barang/{id_detail}` | `stok.keluar.posting` | Ubah status barang (**GUDANG**) |
-| PATCH | `/kasir/pesanan/{id_transaksi}/biaya-angkut` | `stok.keluar.posting` | Isi biaya angkut (**GUDANG**) |
+| GET | `/kasir/transaksi/{id_transaksi}` | `transaksi.view` | Alias detail transaksi |
+| PATCH | `/kasir/pesanan/{id_transaksi}/biaya-angkut` | `stok.keluar.posting` | Isi biaya angkut & perbarui total (**GUDANG**) |
 
 **Status per BARANG** — hanya 4 nilai:
 
@@ -369,7 +371,11 @@ selain itu `SELESAI`.
   ],
   "jenis_pembayaran": "TUNAI",
   "jumlah_bayar": 500000,
-  "id_pelanggan": 1
+  "id_pelanggan": 1,
+  "requires_delivery": true,
+  "biaya_angkut": 25000,
+  "nama_penerima": "Budi",
+  "alamat_tujuan": "Jl. Contoh No. 1"
 }
 ```
 
@@ -383,6 +389,10 @@ selain itu `SELESAI`.
 | `jumlah_bayar` | number | tidak | TUNAI; `< total` → `422 PEMBAYARAN_KURANG` |
 | `referensi_pembayaran` | string | tidak | opsional untuk QRIS/TRANSFER |
 | `id_pelanggan` | int | **wajib bila ada pengantaran** | pelanggan harus punya alamat |
+| `requires_delivery` | boolean | tidak | penanda transaksi memakai pengiriman |
+| `biaya_angkut` | number | tidak | biaya pengiriman, ikut masuk `total_pembayaran` |
+| `nama_penerima` | string | **wajib bila ada pengantaran** | nama penerima |
+| `alamat_tujuan` | string | **wajib bila ada pengantaran** | alamat pengiriman |
 | `catatan` | string | tidak | maks 1000 |
 
 **Transisi status barang yang diizinkan:**
@@ -394,7 +404,7 @@ GAGAL_DIANTAR    → SUDAH_DIANTAR   (kirim ulang, stok −)
 ```
 
 **`PATCH /kasir/pesanan/{id}/biaya-angkut`** — `{"biaya_angkut": 50000}`. Biaya angkut
-**ditanggung toko**, tidak menambah `total_pembayaran`.
+**menambah `total_pembayaran`** dan nilai `pengiriman.biaya_angkut` ikut diperbarui.
 
 ---
 

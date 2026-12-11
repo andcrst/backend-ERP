@@ -34,6 +34,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         ->middleware('permission:transaksi.create')->name('api.v1.kasir.pesanan.store');
     Route::post('kasir/transaksi', [PesananController::class, 'store'])
         ->middleware('permission:transaksi.create')->name('api.v1.kasir.transaksi.store');
+    Route::get('kasir/transaksi/{pesanan}', [PesananController::class, 'show'])
+        ->middleware('permission:transaksi.view')->name('api.v1.kasir.transaksi.show');
     Route::get('kasir/pesanan/{pesanan}', [PesananController::class, 'show'])
         ->middleware('permission:transaksi.view')->name('api.v1.kasir.pesanan.show');
     Route::get('kasir/pesanan/{pesanan}/struk', [PesananController::class, 'struk'])

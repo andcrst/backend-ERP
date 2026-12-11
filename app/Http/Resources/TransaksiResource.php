@@ -37,6 +37,8 @@ class TransaksiResource extends JsonResource
             ]),
 
             'tanggal_transaksi' => $this->tanggal_transaksi?->toIso8601String(),
+            'subtotal_barang' => (float) $this->subtotalBarang(),
+            'biaya_angkut' => (float) $this->biaya_angkut,
             'total_pembayaran' => (float) $this->total_pembayaran,
             'jenis_pembayaran' => $jenis instanceof JenisPembayaran ? $jenis->value : $jenis,
             'jenis_pembayaran_label' => $jenis instanceof JenisPembayaran ? $jenis->label() : null,
@@ -45,10 +47,6 @@ class TransaksiResource extends JsonResource
             'jumlah_bayar' => $this->jumlah_bayar === null ? null : (float) $this->jumlah_bayar,
             'referensi_pembayaran' => $this->referensi_pembayaran,
             'kembalian' => (float) $this->kembalian,
-
-            // Biaya angkut DITANGGUNG TOKO (D-32=B): bukan bagian total tagihan.
-            'biaya_angkut' => (int) $this->biaya_angkut,
-            'biaya_angkut_ditanggung_toko' => true,
 
             // Status transaksi dihitung dari status barangnya (D-20a).
             'status_pesanan' => $this->statusPesanan(),

@@ -135,7 +135,7 @@ class PesananController extends Controller
     }
 
     /**
-     * Isi biaya angkut (Petugas Gudang). Ditanggung toko — di luar total tagihan.
+     * Isi biaya angkut (Petugas Gudang) dan tambahkan ke total tagihan.
      */
     public function ubahBiayaAngkut(UpdateBiayaAngkutRequest $request, Transaksi $pesanan): JsonResponse
     {
@@ -146,7 +146,7 @@ class PesananController extends Controller
 
         return ApiResponse::success(
             new TransaksiResource($transaksi->load('detail.produk', 'pelanggan', 'pengguna')),
-            'Biaya angkut berhasil disimpan (ditanggung toko).',
+            'Biaya angkut berhasil disimpan dan total pembayaran diperbarui.',
         );
     }
 }

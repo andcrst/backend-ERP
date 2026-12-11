@@ -5,7 +5,7 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Isi biaya angkut (oleh Petugas Gudang). D-31 + D-32=B.
+ * Isi biaya angkut (oleh Petugas Gudang) dan perbarui total tagihan.
  */
 class UpdateBiayaAngkutRequest extends FormRequest
 {
