@@ -16,6 +16,11 @@ class StokResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $user = $request->user();
+        $role = strtoupper((string) ($user?->role?->value ?? $user?->role));
+        $canSeeHpp = in_array($role, ['FINANCE', 'OWNER'], true)
+            || ($user?->hasAnyRole(['finance', 'owner']) ?? false);
+
         return [
             'id_produk' => $this->id_produk,
             'kode_sku' => $this->kode_sku,
@@ -29,10 +34,12 @@ class StokResource extends JsonResource
                     'nama_kategori' => $this->kategori->nama_kategori,
                 ]),
             'harga' => (int) $this->harga,
-            // D-05=A: modal menjadi dasar HPP. null = belum diisi.
-            'harga_modal' => $this->harga_modal === null ? null : (int) $this->harga_modal,
+            // D-05=A: modal menjadi dasar HPP. Hanya tampil untuk FINANCE/OWNER.
+            'harga_modal' => $this->when($canSeeHpp, fn () => $this->harga_modal === null ? null : (int) $this->harga_modal),
             'punya_modal' => $this->punyaModal(),
             'kuantitas' => (int) $this->kuantitas,
+            'kuantitas_dipesan' => (int) ($this->kuantitas_dipesan ?? 0),
+            'stok_tersedia' => $this->stokTersedia(),
             'stok_minimum' => (int) $this->stok_minimum,
             'stok_menipis' => $this->menipis(),
             'created_at' => $this->created_at?->toIso8601String(),

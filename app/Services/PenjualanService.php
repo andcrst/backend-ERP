@@ -71,6 +71,7 @@ class PenjualanService
             $subtotalBarang = 0;
             $baris = [];
             $potong = [];
+            $pesan = [];
 
             foreach ($data['detail'] as $item) {
                 $produk = $stok[$item['id_produk']] ?? null;
@@ -98,17 +99,18 @@ class PenjualanService
                     'sub_total' => $subTotal,
                 ];
 
-                // Hanya barang yang langsung dibawa pelanggan yang memotong stok.
+                // Barang DIAMBIL langsung memotong stok; MENUNGGU_DIANTAR mereservasi stok.
                 if ($status === StatusBarang::Diambil) {
                     $potong[] = ['produk' => $produk, 'jumlah' => $jumlah];
+                } elseif ($status === StatusBarang::MenungguDiantar) {
+                    $pesan[] = ['produk' => $produk, 'jumlah' => $jumlah];
                 }
             }
 
             $this->pastikanTujuanPengantaran($baris, $pelanggan);
 
-            // Stok diperiksa LEBIH DULU agar pesan error paling relevan muncul
-            // (perilaku lama dipertahankan): stok kurang > pembayaran kurang.
-            foreach ($potong as $satu) {
+            // Stok tersedia diperiksa LEBIH DULU untuk barang diambil maupun diantar.
+            foreach (array_merge($potong, $pesan) as $satu) {
                 $this->mutasi->pastikanCukup($satu['produk'], $satu['jumlah']);
             }
 
@@ -161,6 +163,7 @@ class PenjualanService
             }
 
             $this->potongStok($potong, $transaksi, $idPengguna);
+            $this->reservasiStok($pesan);
 
             $this->audit->catat(
                 AuditService::SALE_CREATE,
@@ -222,6 +225,11 @@ class PenjualanService
                 if ($produk === null) {
                     throw new ApiException('Produk tidak ditemukan.', 'NOT_FOUND', 404);
                 }
+
+                // Lepas reservasi sebelum memotong stok fisik secara permanen.
+                $produk->forceFill([
+                    'kuantitas_dipesan' => max(0, (int) ($produk->kuantitas_dipesan ?? 0) - (int) $baris->jumlah),
+                ])->save();
 
                 $this->mutasi->catat(
                     $produk,
@@ -345,6 +353,24 @@ class PenjualanService
                 }
             }
 
+            // Lepas reservasi untuk barang yang masih menunggu/gagal diantar.
+            $masihDipesan = $transaksi->detail()
+                ->whereIn('status_barang', [
+                    StatusBarang::MenungguDiantar->value,
+                    StatusBarang::GagalDiantar->value,
+                ])
+                ->get();
+
+            foreach ($masihDipesan as $baris) {
+                $produk = Stok::query()->lockForUpdate()->find($baris->id_produk);
+
+                if ($produk !== null) {
+                    $produk->forceFill([
+                        'kuantitas_dipesan' => max(0, (int) ($produk->kuantitas_dipesan ?? 0) - (int) $baris->jumlah),
+                    ])->save();
+                }
+            }
+
             $this->audit->catat(
                 AuditService::SALE_VOID,
                 $transaksi,
@@ -358,6 +384,18 @@ class PenjualanService
 
             return $transaksi;
         });
+    }
+
+    /**
+     * @param  list<array{produk: Stok, jumlah: int}>  $daftar
+     */
+    private function reservasiStok(array $daftar): void
+    {
+        foreach ($daftar as $satu) {
+            $satu['produk']->forceFill([
+                'kuantitas_dipesan' => (int) ($satu['produk']->kuantitas_dipesan ?? 0) + $satu['jumlah'],
+            ])->save();
+        }
     }
 
     /**
@@ -455,6 +493,10 @@ class PenjualanService
      */
     private function hitungPembayaran(JenisPembayaran $jenis, int $total, float|int|string|null $jumlahBayar): array
     {
+        if ($jenis === JenisPembayaran::Tempo) {
+            return [StatusPembayaran::BelumLunas, 0.0];
+        }
+
         // QRIS/TRANSFER: referensi OPSIONAL (D-08=B), kembalian selalu 0.
         if (! $jenis->hasChange()) {
             return [StatusPembayaran::Lunas, 0.0];

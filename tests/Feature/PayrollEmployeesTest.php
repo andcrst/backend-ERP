@@ -77,8 +77,7 @@ class PayrollEmployeesTest extends TestCase
             'name' => 'Gudang Nonaktif', 'email' => 'inactive@example.test', 'role' => 'GUDANG', 'is_active' => false,
         ]);
 
-        // Petugas GUDANG bisa memperoleh insentif baik saat mengambil sendiri
-        // (`driver_id`) maupun saat ditugaskan oleh petugas lain (`assigned_by`).
+        // Hanya pengantaran dengan `driver_id` = $gudang dan `is_verified = true` yang dihitung.
         DB::table('pengiriman')->insert([
             ['driver_id' => $gudang, 'assigned_by' => null, 'nomor_pengiriman' => 'DLV-202612-0001', 'status' => 'DELIVERED', 'is_verified' => true, 'waktu_selesai' => '2026-12-02 10:00:00', 'insentif_driver' => 1000],
             ['driver_id' => null, 'assigned_by' => $gudang, 'nomor_pengiriman' => 'DLV-202612-0002', 'status' => 'DELIVERED', 'is_verified' => true, 'waktu_selesai' => '2026-12-03 10:00:00', 'insentif_driver' => 0],
@@ -101,6 +100,6 @@ class PayrollEmployeesTest extends TestCase
 
         $gudangResponse = $this->getJson('/api/v1/finance/payroll/karyawan?role=GUDANG&bulan=12&tahun=2026');
         $gudangResponse->assertOk()->assertJsonCount(1, 'data.karyawan')->assertJsonPath('data.karyawan.0.id', $gudang);
-        $gudangResponse->assertJsonPath('data.karyawan.0.jumlah_aktivitas', 2)->assertJsonPath('data.karyawan.0.total_insentif', 1500);
+        $gudangResponse->assertJsonPath('data.karyawan.0.jumlah_aktivitas', 1)->assertJsonPath('data.karyawan.0.total_insentif', 1000);
     }
 }

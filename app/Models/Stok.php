@@ -32,6 +32,7 @@ class Stok extends Model
             'harga' => 'integer',
             'harga_modal' => 'integer',
             'kuantitas' => 'integer',
+            'kuantitas_dipesan' => 'integer',
             'stok_minimum' => 'integer',
         ];
     }
@@ -42,6 +43,14 @@ class Stok extends Model
     public function punyaModal(): bool
     {
         return $this->harga_modal !== null;
+    }
+
+    /**
+     * Stok yang benar-benar tersedia untuk dijual (fisik dikurangi yang sudah direservasi antar).
+     */
+    public function stokTersedia(): int
+    {
+        return max(0, (int) $this->kuantitas - (int) ($this->kuantitas_dipesan ?? 0));
     }
 
     /**
@@ -102,6 +111,6 @@ class Stok extends Model
      */
     public function scopeWithStock(Builder $query): void
     {
-        $query->where('kuantitas', '>', 0);
+        $query->whereRaw('(kuantitas - COALESCE(kuantitas_dipesan, 0)) > 0');
     }
 }

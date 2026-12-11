@@ -208,10 +208,16 @@ class PengirimanGudangFlowTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('message', 'Pengiriman ini sudah diambil oleh petugas lain.');
 
-        // 2b) Target dengan role selain GUDANG ditolak.
+        // 2b) GUDANG tidak boleh mengirim/mengubah insentif_driver dari request payload.
         $otherTransaksi = $this->makeTransaksi($gudang->id, 'INV-003');
         $otherDelivery = $this->makePengiriman($otherTransaksi, 0);
 
+        $this->actingAs($gudang, 'sanctum')
+            ->postJson("/api/v1/gudang/pengiriman/{$otherDelivery}/assign", ['insentif_driver' => 999999])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['insentif_driver']);
+
+        // 2c) Target dengan role selain GUDANG ditolak.
         $this->actingAs($gudang, 'sanctum')
             ->postJson("/api/v1/gudang/pengiriman/{$otherDelivery}/assign", ['driver_id' => $finance->id])
             ->assertStatus(422)
@@ -286,12 +292,12 @@ class PengirimanGudangFlowTest extends TestCase
             'entitas_id' => $pengirimanId,
         ]);
 
-        // 6) Insentif GUDANG terhitung setelah pengiriman diverifikasi Finance.
+        // 6) Insentif GUDANG terhitung dari PengaturanService (5000) setelah verifikasi Finance.
         $this->actingAs($finance, 'sanctum')
             ->getJson("/api/v1/finance/payroll/preview-insentif?user_id={$gudang->id}&bulan=12&tahun=2026")
             ->assertOk()
             ->assertJsonPath('data.jumlah_pengantaran', 1)
-            ->assertJsonPath('data.total_insentif', 7500);
+            ->assertJsonPath('data.total_insentif', 5000);
 
         $this->actingAs($finance, 'sanctum')
             ->postJson('/api/v1/finance/payroll/generate', [
@@ -301,8 +307,8 @@ class PengirimanGudangFlowTest extends TestCase
                 'gaji_pokok' => 1000000,
             ])
             ->assertCreated()
-            ->assertJsonPath('data.total_insentif', 7500)
-            ->assertJsonPath('data.gaji_bersih', 1007500);
+            ->assertJsonPath('data.total_insentif', 5000)
+            ->assertJsonPath('data.gaji_bersih', 1005000);
 
         // 6) Role non-GUDANG tetap tanpa insentif walau punya pengiriman selesai.
         $nonGudangTransaksi = $this->makeTransaksi($gudang->id, 'INV-002');

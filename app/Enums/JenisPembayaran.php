@@ -7,6 +7,7 @@ enum JenisPembayaran: string
     case Tunai = 'TUNAI';
     case Qris = 'QRIS';
     case Transfer = 'TRANSFER';
+    case Tempo = 'TEMPO';
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum JenisPembayaran: string
             self::Tunai => 'Tunai',
             self::Qris => 'QRIS',
             self::Transfer => 'Transfer',
+            self::Tempo => 'Tempo',
         };
     }
 

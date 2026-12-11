@@ -68,9 +68,9 @@ class RolePermissionSeeder extends Seeder
             'pengadaan.view', 'pengadaan.create',
             'kategori.view', 'kategori.create', 'kategori.update', 'kategori.delete',
             'supplier.view', 'supplier.create', 'supplier.update', 'supplier.delete',
-            // GUDANG TIDAK diberi `finance.rekap` — laba/HPP adalah data keuangan
-            // (ERP_BUSINESS_PROCESS_BY_ROLE §3.4: gudang tidak melihat pendapatan/laba).
-            'finance.dashboard', 'report.view',
+            // GUDANG TIDAK diberi `finance.dashboard` maupun `finance.rekap` —
+            // dashboard & laba/HPP adalah data keuangan (ERP_BUSINESS_PROCESS_BY_ROLE §3.4).
+            'report.view',
         ],
         'cashier' => [
             'stok.view', 'kategori.view',

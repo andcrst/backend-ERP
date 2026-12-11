@@ -66,9 +66,10 @@ class RekapService
             ->selectRaw('COALESCE(SUM(total_pembayaran), 0) AS omzet')
             ->selectRaw('COALESCE(SUM(kembalian), 0) AS kembalian')
             ->selectRaw('COALESCE(SUM(biaya_angkut), 0) AS biaya_angkut')
-            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TUNAI' THEN total_pembayaran ELSE 0 END), 0) AS tunai")
-            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'QRIS' THEN total_pembayaran ELSE 0 END), 0) AS qris")
-            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TRANSFER' THEN total_pembayaran ELSE 0 END), 0) AS transfer")
+            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TUNAI' AND status_pembayaran = 'LUNAS' THEN total_pembayaran ELSE 0 END), 0) AS tunai")
+            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'QRIS' AND status_pembayaran = 'LUNAS' THEN total_pembayaran ELSE 0 END), 0) AS qris")
+            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TRANSFER' AND status_pembayaran = 'LUNAS' THEN total_pembayaran ELSE 0 END), 0) AS transfer")
+            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TEMPO' OR status_pembayaran <> 'LUNAS' THEN total_pembayaran ELSE 0 END), 0) AS piutang_tempo")
             ->groupByRaw('DATE(tanggal_transaksi)')
             ->orderByRaw('DATE(tanggal_transaksi)')
             ->get()
@@ -81,6 +82,7 @@ class RekapService
                 'tunai' => (int) $baris->tunai,
                 'qris' => (int) $baris->qris,
                 'transfer' => (int) $baris->transfer,
+                'piutang_tempo' => (int) $baris->piutang_tempo,
             ])
             ->all();
     }
@@ -118,10 +120,11 @@ class RekapService
     {
         $baris = $this->transaksi($dari, $sampai)
             ->selectRaw('COUNT(*) AS jumlah_transaksi')
-            ->selectRaw('COALESCE(SUM(total_pembayaran), 0) AS omzet')
-            ->selectRaw('COALESCE(SUM(kembalian), 0) AS kembalian')
-            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TUNAI' THEN total_pembayaran ELSE 0 END), 0) AS tunai")
-            ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran <> 'TUNAI' THEN total_pembayaran ELSE 0 END), 0) AS non_tunai")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'LUNAS' AND jenis_pembayaran <> 'TEMPO' THEN total_pembayaran ELSE 0 END), 0) AS omzet")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'LUNAS' AND jenis_pembayaran = 'TUNAI' THEN kembalian ELSE 0 END), 0) AS kembalian")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'LUNAS' AND jenis_pembayaran = 'TUNAI' THEN total_pembayaran ELSE 0 END), 0) AS tunai")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'LUNAS' AND jenis_pembayaran NOT IN ('TUNAI', 'TEMPO') THEN total_pembayaran ELSE 0 END), 0) AS non_tunai")
+            ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran <> 'LUNAS' OR jenis_pembayaran = 'TEMPO' THEN total_pembayaran ELSE 0 END), 0) AS piutang_tempo")
             ->first();
 
         $tunai = (int) ($baris->tunai ?? 0);
@@ -132,6 +135,7 @@ class RekapService
             'omzet' => (int) ($baris->omzet ?? 0),
             'tunai' => $tunai,
             'non_tunai' => (int) ($baris->non_tunai ?? 0),
+            'piutang_tempo' => (int) ($baris->piutang_tempo ?? 0),
             'kembalian' => $kembalian,
             'tunai_bersih' => $tunai - $kembalian,
         ];

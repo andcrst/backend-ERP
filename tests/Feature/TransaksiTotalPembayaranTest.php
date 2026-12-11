@@ -51,6 +51,7 @@ class TransaksiTotalPembayaranTest extends TestCase
             $table->integer('harga')->default(0);
             $table->integer('harga_modal')->nullable();
             $table->integer('kuantitas')->default(0);
+            $table->integer('kuantitas_dipesan')->default(0);
             $table->integer('stok_minimum')->default(0);
             $table->timestamps();
         });

@@ -89,12 +89,14 @@ class StokMutasiService
      */
     public function pastikanCukup(Stok $stok, int $jumlah): void
     {
-        if ($jumlah > 0 && $stok->kuantitas < $jumlah) {
+        $tersedia = $stok->stokTersedia();
+
+        if ($jumlah > 0 && $tersedia < $jumlah) {
             throw new ApiException(
                 sprintf(
                     'Stok %s tidak mencukupi (tersedia %d, diminta %d).',
                     $stok->nama_produk,
-                    $stok->kuantitas,
+                    $tersedia,
                     $jumlah,
                 ),
                 'STOK_TIDAK_CUKUP',

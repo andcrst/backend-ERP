@@ -45,7 +45,7 @@ class StoreTransaksiRequest extends FormRequest
             'detail.*.jumlah.min' => 'Jumlah produk minimal 1.',
             'detail.*.jumlah.integer' => 'Jumlah produk harus berupa angka bulat.',
             'jenis_pembayaran.required' => 'Jenis pembayaran wajib diisi.',
-            'jenis_pembayaran.in' => 'Jenis pembayaran harus TUNAI, QRIS, atau TRANSFER.',
+            'jenis_pembayaran.in' => 'Jenis pembayaran harus TUNAI, QRIS, TRANSFER, atau TEMPO.',
             'jumlah_bayar.numeric' => 'Jumlah bayar harus berupa angka.',
             'jumlah_bayar.min' => 'Jumlah bayar tidak boleh negatif.',
         ];

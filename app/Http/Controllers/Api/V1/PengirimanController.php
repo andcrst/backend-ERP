@@ -8,6 +8,7 @@ use App\Http\Requests\StorePengirimanPodRequest;
 use App\Models\DetailTransaksi;
 use App\Models\Pengiriman;
 use App\Services\AuditService;
+use App\Services\PengaturanService;
 use App\Services\PenjualanService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,11 @@ use Illuminate\Validation\ValidationException;
 
 class PengirimanController extends Controller
 {
-    public function __construct(private readonly AuditService $audit, private readonly PenjualanService $penjualan) {}
+    public function __construct(
+        private readonly AuditService $audit,
+        private readonly PenjualanService $penjualan,
+        private readonly PengaturanService $pengaturan,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -67,11 +72,18 @@ class PengirimanController extends Controller
             return ApiResponse::error('Pengiriman tidak lagi menunggu kurir.', 'VALIDATION_ERROR', 422);
         }
 
+        $userRole = strtoupper((string) (auth()->user()?->role?->value ?? auth()->user()?->role));
+        $canOverrideInsentif = in_array($userRole, ['OWNER', 'FINANCE'], true);
+        $defaultInsentif = max(0.0, (float) $this->pengaturan->ambil('insentif_driver_per_antar'));
+        $insentif = $canOverrideInsentif && $request->validated('insentif_driver') !== null
+            ? (float) $request->validated('insentif_driver')
+            : $defaultInsentif;
+
         $before = ['driver_id' => $delivery->driver_id, 'insentif_driver' => (float) $delivery->insentif_driver];
         $delivery->forceFill([
             'driver_id' => $driver->id,
             'assigned_by' => auth()->id(),
-            'insentif_driver' => $request->validated('insentif_driver', $delivery->insentif_driver),
+            'insentif_driver' => $insentif,
         ])->save();
         $this->audit->catat('PENGIRIMAN_ASSIGN', $delivery, $before, ['driver_id' => $driver->id, 'insentif_driver' => (float) $delivery->insentif_driver]);
         return ApiResponse::success($delivery->load('driver:id,name,role'), 'Kurir berhasil ditugaskan.');
