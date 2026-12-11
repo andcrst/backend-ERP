@@ -134,14 +134,12 @@ class PayrollController extends Controller
         $data = $request->validated();
 
         // Validasi ulang role dari database: insentif hanya untuk GUDANG.
-        // Nilai `total_insentif` dari klien diabaikan untuk role selain GUDANG.
+        // Nilai `total_insentif` dari klien hanya dipakai sebagai override manual jika dikirim eksplisit untuk GUDANG.
         $user = User::find((int) $data['user_id']);
-        $manualIncentive = array_key_exists('total_insentif', $data)
+        $isGudang = $this->roleValue($user?->getAttribute('role')) === 'GUDANG';
+        $manualIncentive = ($isGudang && isset($data['total_insentif']))
             ? (float) $data['total_insentif']
             : null;
-        if ($this->roleValue($user?->getAttribute('role')) !== 'GUDANG') {
-            $manualIncentive = 0.0;
-        }
 
         $slip = $this->payroll->generateMonthlyPayroll(
             (int) $data['user_id'],

@@ -29,7 +29,7 @@ class OpnameController extends Controller
         $perPage = min((int) $request->query('per_page', 20), 100);
 
         $data = Opname::query()
-            ->with('pembuat:id,name,email', 'penyetuju:id,name,email')
+            ->with('pembuat:id,name,email', 'penyetuju:id,name,email', 'item.produk')
             ->withCount('item')
             ->betweenDates($request->query('dari'), $request->query('sampai'))
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
