@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['nomor_pengiriman', 'id_transaksi', 'driver_id', 'assigned_by', 'nama_penerima', 'telepon_penerima', 'alamat_tujuan', 'biaya_angkut', 'insentif_driver', 'status', 'foto_pod', 'ttd_penerima', 'waktu_berangkat', 'waktu_selesai', 'catatan'])]
+#[Fillable(['nomor_pengiriman', 'id_transaksi', 'driver_id', 'assigned_by', 'nama_penerima', 'telepon_penerima', 'alamat_tujuan', 'biaya_angkut', 'insentif_driver', 'status', 'is_verified', 'verified_by', 'verified_at', 'foto_pod', 'ttd_penerima', 'waktu_berangkat', 'waktu_selesai', 'catatan'])]
 class Pengiriman extends Model
 {
     protected $table = 'pengiriman';
@@ -14,7 +14,7 @@ class Pengiriman extends Model
 
     protected function casts(): array
     {
-        return ['biaya_angkut' => 'decimal:2', 'insentif_driver' => 'decimal:2', 'waktu_berangkat' => 'datetime', 'waktu_selesai' => 'datetime'];
+        return ['biaya_angkut' => 'decimal:2', 'insentif_driver' => 'decimal:2', 'is_verified' => 'boolean', 'waktu_berangkat' => 'datetime', 'waktu_selesai' => 'datetime', 'verified_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -32,4 +32,5 @@ class Pengiriman extends Model
     public function transaksi(): BelongsTo { return $this->belongsTo(Transaksi::class, 'id_transaksi', 'id_transaksi'); }
     public function driver(): BelongsTo { return $this->belongsTo(User::class, 'driver_id'); }
     public function assignedBy(): BelongsTo { return $this->belongsTo(User::class, 'assigned_by'); }
+    public function verifikator(): BelongsTo { return $this->belongsTo(User::class, 'verified_by'); }
 }

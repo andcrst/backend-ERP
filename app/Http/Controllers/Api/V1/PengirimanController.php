@@ -22,8 +22,9 @@ class PengirimanController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.detail_transaksi', 'transaksi.pelanggan', 'driver:id,name,role'])
+        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.detail_transaksi', 'transaksi.pelanggan', 'driver:id,name,role', 'verifikator:id,name,role'])
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
+            ->when($request->has('is_verified'), fn ($q) => $q->where('is_verified', $request->boolean('is_verified')))
             ->when($request->query('driver_id'), fn ($q, $v) => $q->where('driver_id', $v))
             ->when($request->query('search'), function ($q, $v): void {
                 $like = '%'.trim($v).'%';
@@ -114,5 +115,39 @@ class PengirimanController extends Controller
             $this->audit->catat('PENGIRIMAN_POD', $delivery, $before, ['status' => 'DELIVERED', 'foto_pod' => $photoPath, 'ttd_penerima' => $signaturePath]);
         });
         return ApiResponse::success($delivery->refresh(), 'Bukti pengiriman berhasil disimpan.');
+    }
+
+    public function verify(int $id): JsonResponse
+    {
+        $delivery = Pengiriman::query()->findOrFail($id);
+        if ($delivery->status !== 'DELIVERED') {
+            return ApiResponse::error('Pengiriman harus berstatus DELIVERED sebelum diverifikasi.', 'VALIDATION_ERROR', 422);
+        }
+        if ($delivery->is_verified) {
+            return ApiResponse::error('Pengiriman ini sudah diverifikasi sebelumnya.', 'VALIDATION_ERROR', 422);
+        }
+
+        DB::transaction(function () use ($delivery): void {
+            $before = [
+                'is_verified' => (bool) $delivery->is_verified,
+                'verified_by' => $delivery->verified_by,
+                'verified_at' => $delivery->verified_at?->toIso8601String(),
+            ];
+            $delivery->forceFill([
+                'is_verified' => true,
+                'verified_by' => auth()->id(),
+                'verified_at' => now(),
+            ])->save();
+            $this->audit->catat('PENGIRIMAN_VERIFY', $delivery, $before, [
+                'is_verified' => true,
+                'verified_by' => auth()->id(),
+                'verified_at' => $delivery->verified_at?->toIso8601String(),
+            ]);
+        });
+
+        return ApiResponse::success(
+            $delivery->refresh()->load(['driver:id,name,role', 'verifikator:id,name,role']),
+            'Pengiriman berhasil diverifikasi.'
+        );
     }
 }

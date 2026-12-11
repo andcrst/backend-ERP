@@ -49,6 +49,7 @@ class PayrollEmployeesTest extends TestCase
             $table->unsignedBigInteger('assigned_by')->nullable();
             $table->string('nomor_pengiriman');
             $table->string('status');
+            $table->boolean('is_verified')->default(false);
             $table->timestamp('waktu_selesai')->nullable();
             $table->decimal('insentif_driver', 15, 2)->default(0);
         });
@@ -79,9 +80,10 @@ class PayrollEmployeesTest extends TestCase
         // Petugas GUDANG bisa memperoleh insentif baik saat mengambil sendiri
         // (`driver_id`) maupun saat ditugaskan oleh petugas lain (`assigned_by`).
         DB::table('pengiriman')->insert([
-            ['driver_id' => $gudang, 'assigned_by' => null, 'nomor_pengiriman' => 'DLV-202612-0001', 'status' => 'DELIVERED', 'waktu_selesai' => '2026-12-02 10:00:00', 'insentif_driver' => 1000],
-            ['driver_id' => null, 'assigned_by' => $gudang, 'nomor_pengiriman' => 'DLV-202612-0002', 'status' => 'DELIVERED', 'waktu_selesai' => '2026-12-03 10:00:00', 'insentif_driver' => 0],
-            ['driver_id' => $gudang, 'assigned_by' => null, 'nomor_pengiriman' => 'DLV-202611-0003', 'status' => 'DELIVERED', 'waktu_selesai' => '2026-11-30 10:00:00', 'insentif_driver' => 2000],
+            ['driver_id' => $gudang, 'assigned_by' => null, 'nomor_pengiriman' => 'DLV-202612-0001', 'status' => 'DELIVERED', 'is_verified' => true, 'waktu_selesai' => '2026-12-02 10:00:00', 'insentif_driver' => 1000],
+            ['driver_id' => null, 'assigned_by' => $gudang, 'nomor_pengiriman' => 'DLV-202612-0002', 'status' => 'DELIVERED', 'is_verified' => true, 'waktu_selesai' => '2026-12-03 10:00:00', 'insentif_driver' => 0],
+            ['driver_id' => $gudang, 'assigned_by' => null, 'nomor_pengiriman' => 'DLV-202612-0004', 'status' => 'DELIVERED', 'is_verified' => false, 'waktu_selesai' => '2026-12-04 10:00:00', 'insentif_driver' => 9999],
+            ['driver_id' => $gudang, 'assigned_by' => null, 'nomor_pengiriman' => 'DLV-202611-0003', 'status' => 'DELIVERED', 'is_verified' => true, 'waktu_selesai' => '2026-11-30 10:00:00', 'insentif_driver' => 2000],
         ]);
 
         $this->withoutMiddleware();

@@ -94,6 +94,9 @@ class PengirimanGudangFlowTest extends TestCase
             $table->decimal('biaya_angkut', 15, 2)->default(0);
             $table->decimal('insentif_driver', 15, 2)->default(0);
             $table->string('status')->default('MENUNGGU_KURIR');
+            $table->boolean('is_verified')->default(false);
+            $table->unsignedBigInteger('verified_by')->nullable();
+            $table->timestamp('verified_at')->nullable();
             $table->string('foto_pod')->nullable();
             $table->string('ttd_penerima')->nullable();
             $table->timestamp('waktu_berangkat')->nullable();
@@ -240,6 +243,7 @@ class PengirimanGudangFlowTest extends TestCase
 
         $delivery = DB::table('pengiriman')->where('id_pengiriman', $pengirimanId)->first();
         $this->assertSame('DELIVERED', $delivery->status);
+        $this->assertFalse((bool) $delivery->is_verified);
         $this->assertNotNull($delivery->foto_pod);
         $this->assertNotNull($delivery->ttd_penerima);
         $this->assertNotNull($delivery->waktu_selesai);
@@ -249,7 +253,40 @@ class PengirimanGudangFlowTest extends TestCase
             'entitas_id' => $pengirimanId,
         ]);
 
-        // 5) Insentif GUDANG terhitung dari pengiriman yang ia klaim sendiri.
+        // 5) Sebelum diverifikasi Finance, pengiriman DELIVERED belum dihitung ke insentif.
+        $this->actingAs($finance, 'sanctum')
+            ->getJson("/api/v1/finance/payroll/preview-insentif?user_id={$gudang->id}&bulan=12&tahun=2026")
+            ->assertOk()
+            ->assertJsonPath('data.jumlah_pengantaran', 0)
+            ->assertJsonPath('data.total_insentif', 0);
+
+        // Hanya role Finance yang boleh memverifikasi; status non-DELIVERED ditolak.
+        $this->actingAs($gudang, 'sanctum')
+            ->patchJson("/api/v1/pengiriman/{$pengirimanId}/verify")
+            ->assertForbidden();
+
+        $this->actingAs($finance, 'sanctum')
+            ->patchJson("/api/v1/pengiriman/{$otherDelivery}/verify")
+            ->assertStatus(422);
+
+        $this->actingAs($finance, 'sanctum')
+            ->patchJson("/api/v1/pengiriman/{$pengirimanId}/verify")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'DELIVERED')
+            ->assertJsonPath('data.is_verified', true)
+            ->assertJsonPath('data.verified_by', $finance->id);
+
+        $this->actingAs($finance, 'sanctum')
+            ->patchJson("/api/v1/pengiriman/{$pengirimanId}/verify")
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('audit_log', [
+            'aksi' => 'PENGIRIMAN_VERIFY',
+            'entitas_tipe' => 'pengiriman',
+            'entitas_id' => $pengirimanId,
+        ]);
+
+        // 6) Insentif GUDANG terhitung setelah pengiriman diverifikasi Finance.
         $this->actingAs($finance, 'sanctum')
             ->getJson("/api/v1/finance/payroll/preview-insentif?user_id={$gudang->id}&bulan=12&tahun=2026")
             ->assertOk()

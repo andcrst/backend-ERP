@@ -59,6 +59,7 @@ class PayrollService
         $deliveries = Pengiriman::query()
             ->where(fn ($query) => $query->where('driver_id', $userId)->orWhere('assigned_by', $userId))
             ->where('status', 'DELIVERED')
+            ->where('is_verified', true)
             ->whereYear('waktu_selesai', $year)->whereMonth('waktu_selesai', $month)
             ->orderBy('waktu_selesai')->get(['id_pengiriman', 'nomor_pengiriman', 'waktu_selesai', 'insentif_driver']);
         $jumlahPengantaran = $deliveries->count();
