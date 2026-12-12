@@ -30,7 +30,7 @@ class LoginRequest extends FormRequest
     {
         return [
             'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
+            'email.email' => 'Terdapat kesalahan pada data yang Anda masukkan.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal :min karakter.',
         ];

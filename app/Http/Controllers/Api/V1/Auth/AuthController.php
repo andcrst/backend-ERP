@@ -23,7 +23,7 @@ class AuthController extends Controller
 
         if ($user === null || ! Hash::check($request->validated('password'), $user->password)) {
             throw ApiException::invalidCredentials([
-                'email' => ['Email atau password salah.'],
+                'email' => ['Terdapat kesalahan pada data yang Anda masukkan.'],
             ]);
         }
 

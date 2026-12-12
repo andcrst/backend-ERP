@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Finance\DashboardController;
+use App\Http\Controllers\Api\V1\Finance\PengeluaranOperasionalController;
 use App\Http\Controllers\Api\V1\Finance\RekapController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,4 +48,16 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     // Ekspor CSV.
     Route::get('finance/rekap/{jenis}/ekspor', [RekapController::class, 'ekspor'])
         ->middleware('permission:finance.ekspor')->name('api.v1.finance.rekap.ekspor');
+
+    // Pengeluaran Operasional (Finance & Owner).
+    Route::middleware('role:finance|owner')->prefix('finance/pengeluaran')->group(function (): void {
+        Route::get('/', [PengeluaranOperasionalController::class, 'index'])->name('api.v1.finance.pengeluaran.index');
+        Route::post('/', [PengeluaranOperasionalController::class, 'store'])->name('api.v1.finance.pengeluaran.store');
+        Route::put('/{pengeluaran}', [PengeluaranOperasionalController::class, 'update'])
+            ->whereNumber('pengeluaran')
+            ->name('api.v1.finance.pengeluaran.update');
+        Route::delete('/{pengeluaran}', [PengeluaranOperasionalController::class, 'destroy'])
+            ->whereNumber('pengeluaran')
+            ->name('api.v1.finance.pengeluaran.destroy');
+    });
 });

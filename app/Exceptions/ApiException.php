@@ -29,7 +29,7 @@ class ApiException extends Exception
      */
     public static function invalidCredentials(array $errors = []): self
     {
-        return new self('Email atau password salah.', 'INVALID_CREDENTIALS', 422, $errors);
+        return new self('Terdapat kesalahan pada data yang Anda masukkan.', 'INVALID_CREDENTIALS', 422, $errors);
     }
 
     public static function accountInactive(): self

@@ -6,6 +6,7 @@ use App\Enums\JenisPembayaran;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Agregasi laporan Finance (CP-4) — BACA SAJA.
@@ -258,6 +259,12 @@ class RekapService
 
         $bermodal = $totalBaris - $tanpaModal;
         $labaKotor = $pendapatanBermodal - $hpp;
+        $pengeluaranOperasional = Schema::hasTable('pengeluaran_operasional')
+            ? (float) DB::table('pengeluaran_operasional')
+                ->whereBetween('tanggal', [$dari, $sampai])
+                ->sum('nominal')
+            : 0.0;
+        $netProfit = $labaKotor - $pengeluaranOperasional;
 
         return [
             'total_baris' => $totalBaris,
@@ -265,6 +272,8 @@ class RekapService
             'pendapatan' => $pendapatan,
             'hpp' => $hpp,
             'laba_kotor' => $labaKotor,
+            'pengeluaran_operasional' => $pengeluaranOperasional,
+            'net_profit' => $netProfit,
             'margin_kotor' => $pendapatanBermodal > 0
                 ? round($labaKotor / $pendapatanBermodal * 100, 2)
                 : 0.0,
