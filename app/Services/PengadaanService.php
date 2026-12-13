@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\JenisMutasiStok;
 use App\Enums\KeputusanPengadaan;
 use App\Enums\StatusPengadaan;
+use App\Enums\UserRole;
 use App\Exceptions\ApiException;
 use App\Models\Pengadaan;
 use App\Models\PengadaanItem;
@@ -32,6 +33,7 @@ class PengadaanService
         private readonly NomorDokumenService $nomor,
         private readonly AuditService $audit,
         private readonly StokMutasiService $mutasi,
+        private readonly FcmNotificationService $fcm,
     ) {}
 
     /**
@@ -84,6 +86,21 @@ class PengadaanService
                 ],
                 $idPengaju,
             );
+
+            $nomorPo = $pengadaan->nomor_pengadaan;
+            $poId = (string) $pengadaan->id_pengadaan;
+            DB::afterCommit(function () use ($nomorPo, $poId): void {
+                $this->fcm->sendToRole(
+                    UserRole::Finance,
+                    'Pengajuan PO Baru',
+                    "PO {$nomorPo} telah diajukan oleh Gudang dan menunggu verifikasi Finance.",
+                    [
+                        'type' => 'procurement_finance',
+                        'reference_id' => $poId,
+                        'target_route' => '/finance',
+                    ],
+                );
+            });
 
             return $pengadaan->load('item.produk', 'pengaju', 'supplier');
         });
@@ -281,6 +298,23 @@ class PengadaanService
                 $penyetuju,
             );
 
+            if ($keputusan === KeputusanPengadaan::Setujui && ! $isOwnerStage) {
+                $nomorPo = $pengadaan->nomor_pengadaan;
+                $poId = (string) $pengadaan->id_pengadaan;
+                DB::afterCommit(function () use ($nomorPo, $poId): void {
+                    $this->fcm->sendToRole(
+                        UserRole::Owner,
+                        'Approval Akhir PO',
+                        "PO {$nomorPo} telah diverifikasi Finance dan menunggu persetujuan Owner.",
+                        [
+                            'type' => 'procurement_owner_approval',
+                            'reference_id' => $poId,
+                            'target_route' => '/owner',
+                        ],
+                    );
+                });
+            }
+
             return $pengadaan->refresh()->load(Pengadaan::LIST_RELATIONS);
         });
     }
@@ -455,6 +489,8 @@ class PengadaanService
                 $idPengguna,
             );
 
+            $this->notifyReceiptStatus($locked, $lengkap);
+
             return $locked->refresh()->load(Pengadaan::LIST_RELATIONS);
         });
     }
@@ -504,6 +540,21 @@ class PengadaanService
                 $idPengguna,
             );
 
+            $nomorPo = $pengadaan->nomor_pengadaan;
+            $poId = (string) $pengadaan->id_pengadaan;
+            DB::afterCommit(function () use ($nomorPo, $poId): void {
+                $this->fcm->sendToRole(
+                    UserRole::Gudang,
+                    'Tindak Lanjut PO Dikonfirmasi',
+                    "Finance telah mengonfirmasi supplier untuk PO {$nomorPo}. Silakan verifikasi barang susulan.",
+                    [
+                        'type' => 'procurement_receive',
+                        'reference_id' => $poId,
+                        'target_route' => '/scm/procurement',
+                    ],
+                );
+            });
+
             return $pengadaan->refresh()->load(Pengadaan::LIST_RELATIONS);
         });
     }
@@ -530,6 +581,42 @@ class PengadaanService
             'status_tindak_lanjut' => $lengkap ? null : 'MENUNGGU_FINANCE',
             'diterima_at' => $lengkap ? now() : $pengadaan->diterima_at,
         ])->save();
+
+        $this->notifyReceiptStatus($pengadaan, $lengkap);
+    }
+
+    private function notifyReceiptStatus(Pengadaan $pengadaan, bool $lengkap): void
+    {
+        $nomorPo = $pengadaan->nomor_pengadaan;
+        $poId = (string) $pengadaan->id_pengadaan;
+
+        DB::afterCommit(function () use ($nomorPo, $poId, $lengkap): void {
+            if ($lengkap) {
+                $this->fcm->sendToRole(
+                    UserRole::Finance,
+                    'Penerimaan Barang PO Lengkap',
+                    "Barang PO {$nomorPo} telah diterima lengkap oleh Gudang.",
+                    [
+                        'type' => 'procurement_received',
+                        'reference_id' => $poId,
+                        'target_route' => '/finance',
+                    ],
+                );
+
+                return;
+            }
+
+            $this->fcm->sendToRole(
+                UserRole::Finance,
+                'Penerimaan PO Sebagian',
+                "PO {$nomorPo} diterima sebagian (kurang/rusak). Perlu tindak lanjut ke supplier.",
+                [
+                    'type' => 'procurement_partial',
+                    'reference_id' => $poId,
+                    'target_route' => '/finance',
+                ],
+            );
+        });
     }
 
     private function cariSupplier(?int $idSupplier): ?Supplier

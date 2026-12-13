@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\JenisMutasiStok;
 use App\Enums\StatusOpname;
+use App\Enums\UserRole;
 use App\Exceptions\ApiException;
 use App\Models\Opname;
 use App\Models\OpnameItem;
@@ -24,6 +25,7 @@ class OpnameService
         private readonly StokMutasiService $mutasi,
         private readonly NomorDokumenService $nomor,
         private readonly AuditService $audit,
+        private readonly FcmNotificationService $fcm,
     ) {}
 
     /**
@@ -106,6 +108,21 @@ class OpnameService
                     'status' => StatusOpname::Dihitung->value,
                     'dihitung_at' => now(),
                 ])->save();
+
+                $nomorOpname = $opname->nomor_opname;
+                $opnameId = (string) $opname->id_opname;
+                DB::afterCommit(function () use ($nomorOpname, $opnameId): void {
+                    $this->fcm->sendToRole(
+                        [UserRole::Finance, UserRole::Owner],
+                        'Stock Opname Selesai Dihitung',
+                        "Opname {$nomorOpname} selesai dihitung fisik oleh Gudang dan menunggu persetujuan.",
+                        [
+                            'type' => 'opname_review',
+                            'reference_id' => $opnameId,
+                            'target_route' => '/scm/stock-opname',
+                        ],
+                    );
+                });
             }
 
             return $item->refresh()->load('produk');
@@ -186,6 +203,21 @@ class OpnameService
                 $penyetuju,
             );
 
+            $nomorOpname = $opname->nomor_opname;
+            $opnameId = (string) $opname->id_opname;
+            DB::afterCommit(function () use ($nomorOpname, $opnameId): void {
+                $this->fcm->sendToRole(
+                    UserRole::Gudang,
+                    'Stock Opname Disetujui',
+                    "Sesi opname {$nomorOpname} telah disetujui dan stok telah disesuaikan.",
+                    [
+                        'type' => 'opname_result',
+                        'reference_id' => $opnameId,
+                        'target_route' => '/scm/stock-opname',
+                    ],
+                );
+            });
+
             return $opname->refresh()->load('item.produk', 'pembuat', 'penyetuju');
         });
     }
@@ -218,6 +250,21 @@ class OpnameService
             ['status' => StatusOpname::Dibatalkan->value, 'alasan' => $alasan],
             $idPengguna,
         );
+
+        $nomorOpname = $opname->nomor_opname;
+        $opnameId = (string) $opname->id_opname;
+        DB::afterCommit(function () use ($nomorOpname, $opnameId): void {
+            $this->fcm->sendToRole(
+                UserRole::Gudang,
+                'Stock Opname Dibatalkan',
+                "Sesi opname {$nomorOpname} dibatalkan.",
+                [
+                    'type' => 'opname_result',
+                    'reference_id' => $opnameId,
+                    'target_route' => '/scm/stock-opname',
+                ],
+            );
+        });
 
         return $opname->refresh()->load('item.produk', 'pembuat');
     }

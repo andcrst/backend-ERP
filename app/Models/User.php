@@ -57,6 +57,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<UserDeviceToken, $this>
+     */
+    public function deviceTokens(): HasMany
+    {
+        return $this->hasMany(UserDeviceToken::class, 'user_id', 'id');
+    }
+
+    /**
      * Samakan role Spatie dengan kolom ENUM `role`.
      */
     public function syncRoleFromColumn(): void

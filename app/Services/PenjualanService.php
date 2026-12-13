@@ -6,6 +6,7 @@ use App\Enums\JenisMutasiStok;
 use App\Enums\JenisPembayaran;
 use App\Enums\StatusBarang;
 use App\Enums\StatusPembayaran;
+use App\Enums\UserRole;
 use App\Exceptions\ApiException;
 use App\Models\DetailTransaksi;
 use App\Models\Pelanggan;
@@ -30,6 +31,7 @@ class PenjualanService
         private readonly StokMutasiService $mutasi,
         private readonly NomorDokumenService $nomor,
         private readonly AuditService $audit,
+        private readonly FcmNotificationService $fcm,
     ) {}
 
     /**
@@ -177,6 +179,23 @@ class PenjualanService
                 ],
                 $idPengguna,
             );
+
+            if ($perluKirim) {
+                $nomorStruk = $transaksi->nomor_struk;
+                $idTransaksi = (string) $transaksi->id_transaksi;
+                DB::afterCommit(function () use ($nomorStruk, $idTransaksi): void {
+                    $this->fcm->sendToRole(
+                        UserRole::Gudang,
+                        'Pesanan Antar Baru',
+                        "Transaksi {$nomorStruk} menunggu pengantaran.",
+                        [
+                            'type' => 'delivery_order',
+                            'reference_id' => $idTransaksi,
+                            'target_route' => '/scm/deliveries',
+                        ],
+                    );
+                });
+            }
 
             return $transaksi->load('detail.produk', 'pengguna', 'pelanggan', 'pengiriman');
         });

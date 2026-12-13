@@ -23,6 +23,7 @@ class PayrollService
         private readonly NomorDokumenService $nomor,
         private readonly AuditService $audit,
         private readonly PengaturanService $pengaturan,
+        private readonly FcmNotificationService $fcm,
     ) {}
 
     /**
@@ -238,6 +239,22 @@ class PayrollService
                 ],
                 $financeUserId,
             );
+
+            $recipientUserId = (int) $slip->user_id;
+            $nomorSlip = $slip->nomor_slip;
+            $slipId = (string) $slip->id;
+            DB::afterCommit(function () use ($recipientUserId, $nomorSlip, $slipId): void {
+                $this->fcm->sendToUser(
+                    $recipientUserId,
+                    'Slip Gaji Dibayar',
+                    "Slip gaji {$nomorSlip} telah dibayar oleh Finance.",
+                    [
+                        'type' => 'payroll_paid',
+                        'reference_id' => $slipId,
+                        'target_route' => '/finance/payroll-history',
+                    ],
+                );
+            });
 
             return $slip->refresh()->load(['user:id,name,email,role', 'diprosesOleh:id,name']);
         });

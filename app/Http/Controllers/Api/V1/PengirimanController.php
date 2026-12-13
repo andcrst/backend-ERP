@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AssignPengirimanRequest;
 use App\Http\Requests\StorePengirimanPodRequest;
 use App\Models\DetailTransaksi;
 use App\Models\Pengiriman;
 use App\Services\AuditService;
+use App\Services\FcmNotificationService;
 use App\Services\PengaturanService;
 use App\Services\PenjualanService;
 use App\Support\ApiResponse;
@@ -23,6 +25,7 @@ class PengirimanController extends Controller
         private readonly AuditService $audit,
         private readonly PenjualanService $penjualan,
         private readonly PengaturanService $pengaturan,
+        private readonly FcmNotificationService $fcm,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -125,6 +128,20 @@ class PengirimanController extends Controller
             }
             $delivery->forceFill(['foto_pod' => $photoPath, 'ttd_penerima' => $signaturePath, 'catatan' => $request->validated('catatan'), 'status' => 'DELIVERED', 'waktu_selesai' => now()])->save();
             $this->audit->catat('PENGIRIMAN_POD', $delivery, $before, ['status' => 'DELIVERED', 'foto_pod' => $photoPath, 'ttd_penerima' => $signaturePath]);
+            $deliveryId = (string) $delivery->id_pengiriman;
+            $nomorPengiriman = $delivery->nomor_pengiriman ?? "#{$deliveryId}";
+            DB::afterCommit(function () use ($deliveryId, $nomorPengiriman): void {
+                $this->fcm->sendToRole(
+                    UserRole::Finance,
+                    'POD Pengiriman Selesai',
+                    "Pengiriman {$nomorPengiriman} telah selesai diantar dan siap diverifikasi.",
+                    [
+                        'type' => 'delivery_verify',
+                        'reference_id' => $deliveryId,
+                        'target_route' => '/finance',
+                    ],
+                );
+            });
         });
         return ApiResponse::success($delivery->refresh(), 'Bukti pengiriman berhasil disimpan.');
     }

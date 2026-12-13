@@ -20,5 +20,7 @@ Route::prefix('auth')->group(function (): void {
         Route::post('logout', [AuthController::class, 'logout'])->name('api.v1.auth.logout');
         Route::get('me', [AuthController::class, 'me'])->name('api.v1.auth.me');
         Route::patch('password', [AuthController::class, 'changePassword'])->name('api.v1.auth.password');
+        Route::post('fcm-token', [AuthController::class, 'storeFcmToken'])->name('api.v1.auth.fcm_token.store');
+        Route::delete('fcm-token', [AuthController::class, 'destroyFcmToken'])->name('api.v1.auth.fcm_token.destroy');
     });
 });

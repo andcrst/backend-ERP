@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Models\UserDeviceToken;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -82,5 +83,47 @@ class AuthController extends Controller
             ->delete();
 
         return ApiResponse::success(null, 'Password berhasil diubah.');
+    }
+
+    /**
+     * Simpan atau perbarui FCM device token milik pengguna yang sedang login.
+     */
+    public function storeFcmToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'fcm_token' => ['required', 'string', 'max:255'],
+            'device_type' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $token = UserDeviceToken::query()->updateOrCreate(
+            ['fcm_token' => $validated['fcm_token']],
+            [
+                'user_id' => $request->user()->id,
+                'device_type' => $validated['device_type'] ?? null,
+                'last_used_at' => now(),
+            ],
+        );
+
+        return ApiResponse::success($token, 'FCM token berhasil disimpan.');
+    }
+
+    /**
+     * Hapus FCM device token saat pengguna logout.
+     */
+    public function destroyFcmToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'fcm_token' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $query = UserDeviceToken::query()->where('user_id', $request->user()->id);
+
+        if (! empty($validated['fcm_token'])) {
+            $query->where('fcm_token', $validated['fcm_token']);
+        }
+
+        $query->delete();
+
+        return ApiResponse::success(null, 'FCM token berhasil dihapus.');
     }
 }
