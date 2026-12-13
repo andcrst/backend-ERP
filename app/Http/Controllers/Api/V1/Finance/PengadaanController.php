@@ -35,8 +35,14 @@ class PengadaanController extends Controller
             ->betweenDates($request->query('dari'), $request->query('sampai'))
             ->when(
                 $request->query('status'),
-                fn ($q, $s) => $q->where('status', $s),
-                fn ($q) => $q->where('status', StatusPengadaan::Diajukan->value),
+                function ($q, $s) {
+                    $statuses = array_values(array_filter(array_map('trim', explode(',', (string) $s))));
+                    return count($statuses) > 1 ? $q->whereIn('status', $statuses) : $q->where('status', $statuses[0]);
+                },
+                fn ($q) => $q->whereIn('status', [
+                    StatusPengadaan::Diajukan->value,
+                    StatusPengadaan::DiterimaSebagian->value,
+                ]),
             )
             ->orderBy('tanggal_pengadaan')
             ->paginate($perPage)
@@ -85,6 +91,27 @@ class PengadaanController extends Controller
         return ApiResponse::success(
             new PengadaanResource($hasil),
             'Pengadaan ditutup.',
+        );
+    }
+
+    /**
+     * Catat koordinasi tindak lanjut supplier untuk PO DITERIMA_SEBAGIAN.
+     */
+    public function tindakLanjut(Request $request, Pengadaan $pengadaan): JsonResponse
+    {
+        $validated = $request->validate([
+            'catatan_finance' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $hasil = $this->pengadaan->tindakLanjutFinance(
+            $pengadaan,
+            (string) $validated['catatan_finance'],
+            (int) $request->user()?->id ?: null,
+        );
+
+        return ApiResponse::success(
+            new PengadaanResource($hasil),
+            'Tindak lanjut supplier berhasil dikonfirmasi.',
         );
     }
 

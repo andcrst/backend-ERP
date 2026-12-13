@@ -33,6 +33,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         ->middleware('permission:pengadaan.create')->name('api.v1.gudang.pengadaan.ajukan_ulang');
 
     // --- Penerimaan barang (G-02) ---
+    Route::post('gudang/pengadaan/{pengadaan}/terima', [PengadaanController::class, 'terima'])
+        ->middleware('permission:stok.masuk.create')->name('api.v1.gudang.pengadaan.terima');
     Route::get('gudang/penerimaan', [PenerimaanController::class, 'index'])
         ->middleware('permission:stok.masuk.view')->name('api.v1.gudang.penerimaan.index');
     Route::post('gudang/pengadaan/{pengadaan}/penerimaan', [PenerimaanController::class, 'store'])
@@ -56,6 +58,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
     Route::patch('finance/pengadaan/{pengadaan}/tutup', [PengadaanFinanceController::class, 'tutup'])
         ->middleware('permission:pengadaan.tutup')->name('api.v1.finance.pengadaan.tutup');
+    Route::post('finance/pengadaan/{pengadaan}/tindak-lanjut', [PengadaanFinanceController::class, 'tindakLanjut'])
+        ->middleware('role:finance|owner')->name('api.v1.finance.pengadaan.tindak_lanjut');
 
     // --- Keputusan akhir oleh OWNER ---
     Route::middleware('role:owner')->prefix('owner')->group(function (): void {

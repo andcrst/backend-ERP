@@ -51,6 +51,8 @@ class PengadaanResource extends JsonResource
             'alasan' => $this->alasan,
             'catatan_keputusan' => $this->catatan_keputusan,
             'catatan_penolakan' => $this->catatan_penolakan,
+            'catatan_finance' => $this->catatan_finance,
+            'status_tindak_lanjut' => $this->status_tindak_lanjut,
             'diputuskan_at' => $this->diputuskan_at?->toIso8601String(),
             'diterima_at' => $this->diterima_at?->toIso8601String(),
             'ditutup_at' => $this->ditutup_at?->toIso8601String(),

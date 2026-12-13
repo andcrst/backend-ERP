@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Baris produk yang diajukan dalam pengadaan.
  */
-#[Fillable(['id_pengadaan', 'id_produk', 'jumlah_diminta', 'perkiraan_harga', 'jumlah_diterima', 'catatan'])]
+#[Fillable(['id_pengadaan', 'id_produk', 'jumlah_diminta', 'perkiraan_harga', 'jumlah_diterima', 'catatan', 'catatan_penerimaan'])]
 class PengadaanItem extends Model
 {
     protected $table = 'pengadaan_item';

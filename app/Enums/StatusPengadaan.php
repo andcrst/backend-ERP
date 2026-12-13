@@ -18,6 +18,7 @@ enum StatusPengadaan: string
     case Ditolak = 'DITOLAK';
     case Revisi = 'REVISI';
     case Diterima = 'DITERIMA';
+    case DiterimaSebagian = 'DITERIMA_SEBAGIAN';
     case Selesai = 'SELESAI';
     case Ditutup = 'DITUTUP';
 
@@ -30,6 +31,7 @@ enum StatusPengadaan: string
             self::Ditolak => 'Ditolak',
             self::Revisi => 'Perlu Revisi',
             self::Diterima => 'Diterima',
+            self::DiterimaSebagian => 'Diterima Sebagian',
             self::Selesai => 'Selesai',
             self::Ditutup => 'Ditutup',
         };
@@ -56,7 +58,7 @@ enum StatusPengadaan: string
      */
     public function dapatDiterima(): bool
     {
-        return $this === self::Disetujui;
+        return $this === self::Disetujui || $this === self::DiterimaSebagian;
     }
 
     /**

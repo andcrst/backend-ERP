@@ -33,8 +33,10 @@ class PengadaanItemResource extends JsonResource
             'jumlah_diminta' => (int) $this->jumlah_diminta,
             'jumlah_diterima' => (int) $this->jumlah_diterima,
             'sisa' => $this->sisa(),
+            'sisa_belum_diterima' => $this->sisa(),
             'perkiraan_harga' => $this->perkiraan_harga === null ? null : (int) $this->perkiraan_harga,
             'catatan' => $this->catatan,
+            'catatan_penerimaan' => $this->catatan_penerimaan,
         ];
     }
 }

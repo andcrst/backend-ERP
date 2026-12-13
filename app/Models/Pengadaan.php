@@ -30,6 +30,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'alasan',
     'catatan_keputusan',
     'catatan_penolakan',
+    'catatan_finance',
+    'status_tindak_lanjut',
     'diputuskan_at',
     'diterima_at',
     'ditutup_at',

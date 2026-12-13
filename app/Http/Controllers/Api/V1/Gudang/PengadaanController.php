@@ -29,7 +29,10 @@ class PengadaanController extends Controller
             ->with(Pengadaan::LIST_RELATIONS)
             ->withCount('item')
             ->betweenDates($request->query('dari'), $request->query('sampai'))
-            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->when($request->query('status'), function ($q, $s) {
+                $statuses = array_values(array_filter(array_map('trim', explode(',', (string) $s))));
+                return count($statuses) > 1 ? $q->whereIn('status', $statuses) : $q->where('status', $statuses[0]);
+            })
             ->when($request->query('id_supplier'), fn ($q, $id) => $q->where('id_supplier', $id))
             ->orderByDesc('tanggal_pengadaan')
             ->orderByDesc('id_pengadaan')
@@ -97,6 +100,33 @@ class PengadaanController extends Controller
                 'sisa' => $satu->sisa(),
             ])->all(),
         ], 'Sisa pengadaan.');
+    }
+
+    /**
+     * Terima barang parsial atau penuh untuk PO DISETUJUI / DITERIMA_SEBAGIAN (GUDANG).
+     */
+    public function terima(Request $request, Pengadaan $pengadaan): JsonResponse
+    {
+        $validated = $request->validate([
+            'items' => ['nullable', 'array', 'min:1'],
+            'items.*.id_item' => ['nullable', 'integer'],
+            'items.*.id_produk' => ['nullable', 'integer'],
+            'items.*.jumlah_diterima' => ['required_with:items', 'integer', 'min:0'],
+            'items.*.catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $hasil = $this->pengadaan->terimaParsial(
+            $pengadaan,
+            $validated['items'] ?? null,
+            (int) $request->user()?->id ?: null,
+        );
+
+        return ApiResponse::success(
+            new PengadaanResource($hasil),
+            $hasil->status === StatusPengadaan::Diterima
+                ? 'Seluruh barang pengadaan telah diterima.'
+                : 'Penerimaan sebagian tersimpan.',
+        );
     }
 
     /**
