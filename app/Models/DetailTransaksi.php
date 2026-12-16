@@ -26,6 +26,23 @@ class DetailTransaksi extends Model
 
     protected $primaryKey = 'id_detail';
 
+    protected $appends = ['nama_produk', 'sku', 'satuan'];
+
+    public function getNamaProdukAttribute(): ?string
+    {
+        return $this->produk?->nama_produk ?? $this->nama_produk_snapshot;
+    }
+
+    public function getSkuAttribute(): ?string
+    {
+        return $this->produk?->kode_sku;
+    }
+
+    public function getSatuanAttribute(): ?string
+    {
+        return $this->produk?->satuan;
+    }
+
     /**
      * @return array<string, string>
      */

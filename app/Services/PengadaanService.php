@@ -644,14 +644,22 @@ class PengadaanService
      */
     private function gabungItem(array $item): array
     {
+        $ids = array_values(array_unique(array_map(fn ($s) => (int) $s['id_produk'], $item)));
+        $hargaModalMap = Stok::query()
+            ->whereIn('id_produk', $ids)
+            ->pluck('harga_modal', 'id_produk');
+
         $hasil = [];
 
         foreach ($item as $satu) {
             $idProduk = (int) $satu['id_produk'];
+            $perkiraanHarga = isset($satu['perkiraan_harga']) && (int) $satu['perkiraan_harga'] > 0
+                ? (int) $satu['perkiraan_harga']
+                : (int) ($hargaModalMap[$idProduk] ?? 0);
 
             $hasil[$idProduk] ??= [
                 'jumlah_diminta' => 0,
-                'perkiraan_harga' => isset($satu['perkiraan_harga']) ? (int) $satu['perkiraan_harga'] : null,
+                'perkiraan_harga' => $perkiraanHarga,
                 'catatan' => $satu['catatan'] ?? null,
             ];
 

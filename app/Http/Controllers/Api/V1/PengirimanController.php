@@ -30,7 +30,13 @@ class PengirimanController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.detail_transaksi', 'transaksi.pelanggan', 'driver:id,name,role', 'verifikator:id,name,role'])
+        $rows = Pengiriman::query()->with([
+                'transaksi.detail.produk:id_produk,kode_sku,nama_produk,satuan',
+                'transaksi.detail_transaksi.produk:id_produk,kode_sku,nama_produk,satuan',
+                'transaksi.pelanggan',
+                'driver:id,name,role',
+                'verifikator:id,name,role',
+            ])
             ->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->when($request->has('is_verified'), fn ($q) => $q->where('is_verified', $request->boolean('is_verified')))
             ->when($request->query('driver_id'), fn ($q, $v) => $q->where('driver_id', $v))
@@ -43,7 +49,12 @@ class PengirimanController extends Controller
 
     public function driverQueue(Request $request): JsonResponse
     {
-        $rows = Pengiriman::query()->with(['transaksi.detail', 'transaksi.detail_transaksi', 'transaksi.pelanggan', 'driver:id,name,role'])
+        $rows = Pengiriman::query()->with([
+                'transaksi.detail.produk:id_produk,kode_sku,nama_produk,satuan',
+                'transaksi.detail_transaksi.produk:id_produk,kode_sku,nama_produk,satuan',
+                'transaksi.pelanggan',
+                'driver:id,name,role',
+            ])
             ->where('driver_id', auth()->id())->when($request->query('status'), fn ($q, $v) => $q->where('status', $v))
             ->orderBy('id_pengiriman')->paginate(min((int) $request->query('per_page', 20), 100));
         return ApiResponse::paginated($rows, 'Daftar tugas pengiriman Anda.');

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\JenisPembayaran;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -61,7 +62,7 @@ class RekapService
      */
     public function harian(string $dari, string $sampai): array
     {
-        return $this->transaksi($dari, $sampai)
+        $salesByDate = $this->transaksi($dari, $sampai)
             ->selectRaw('DATE(tanggal_transaksi) AS tanggal')
             ->selectRaw('COUNT(*) AS jumlah_transaksi')
             ->selectRaw('COALESCE(SUM(total_pembayaran), 0) AS omzet')
@@ -72,20 +73,53 @@ class RekapService
             ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TRANSFER' AND status_pembayaran = 'LUNAS' THEN total_pembayaran ELSE 0 END), 0) AS transfer")
             ->selectRaw("COALESCE(SUM(CASE WHEN jenis_pembayaran = 'TEMPO' OR status_pembayaran <> 'LUNAS' THEN total_pembayaran ELSE 0 END), 0) AS piutang_tempo")
             ->groupByRaw('DATE(tanggal_transaksi)')
-            ->orderByRaw('DATE(tanggal_transaksi)')
             ->get()
-            ->map(fn ($baris): array => [
-                'tanggal' => (string) $baris->tanggal,
-                'jumlah_transaksi' => (int) $baris->jumlah_transaksi,
-                'omzet' => (int) $baris->omzet,
-                'kembalian' => (int) $baris->kembalian,
-                'biaya_angkut' => (int) $baris->biaya_angkut,
-                'tunai' => (int) $baris->tunai,
-                'qris' => (int) $baris->qris,
-                'transfer' => (int) $baris->transfer,
-                'piutang_tempo' => (int) $baris->piutang_tempo,
-            ])
-            ->all();
+            ->keyBy('tanggal');
+
+        $hppByDate = $this->detail($dari, $sampai)
+            ->leftJoin('stok', 'stok.id_produk', '=', 'detail_transaksi.id_produk')
+            ->selectRaw('DATE(transaksi.tanggal_transaksi) AS tanggal')
+            ->selectRaw('COALESCE(SUM(COALESCE(detail_transaksi.harga_modal_snapshot, stok.harga_modal, 0) * detail_transaksi.jumlah), 0) AS hpp')
+            ->groupByRaw('DATE(transaksi.tanggal_transaksi)')
+            ->pluck('hpp', 'tanggal');
+
+        $opexByDate = Schema::hasTable('pengeluaran_operasional')
+            ? DB::table('pengeluaran_operasional')
+                ->whereBetween('tanggal', [$dari.' 00:00:00', $sampai.' 23:59:59'])
+                ->selectRaw('DATE(tanggal) AS tanggal')
+                ->selectRaw('COALESCE(SUM(nominal), 0) AS total_opex')
+                ->groupByRaw('DATE(tanggal)')
+                ->pluck('total_opex', 'tanggal')
+            : collect();
+
+        $start = Carbon::parse($dari)->startOfDay();
+        $end = Carbon::parse($sampai)->startOfDay();
+        $rows = [];
+
+        for ($cursor = $start->copy(); $cursor->lte($end); $cursor->addDay()) {
+            $tgl = $cursor->toDateString();
+            $baris = $salesByDate->get($tgl);
+            $omzet = (int) ($baris->omzet ?? 0);
+            $hpp = (int) ($hppByDate->get($tgl) ?? 0);
+            $opex = (float) ($opexByDate->get($tgl) ?? 0);
+
+            $rows[] = [
+                'tanggal' => $tgl,
+                'jumlah_transaksi' => (int) ($baris->jumlah_transaksi ?? 0),
+                'omzet' => $omzet,
+                'hpp' => $hpp,
+                'pengeluaran_operasional' => $opex,
+                'laba_bersih' => (int) round($omzet - $hpp - $opex),
+                'kembalian' => (int) ($baris->kembalian ?? 0),
+                'biaya_angkut' => (int) ($baris->biaya_angkut ?? 0),
+                'tunai' => (int) ($baris->tunai ?? 0),
+                'qris' => (int) ($baris->qris ?? 0),
+                'transfer' => (int) ($baris->transfer ?? 0),
+                'piutang_tempo' => (int) ($baris->piutang_tempo ?? 0),
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -243,12 +277,13 @@ class RekapService
     public function labaKotor(string $dari, string $sampai): array
     {
         $baris = $this->detail($dari, $sampai)
+            ->leftJoin('stok', 'stok.id_produk', '=', 'detail_transaksi.id_produk')
             ->selectRaw('COUNT(*) AS total_baris')
             ->selectRaw('COALESCE(SUM(detail_transaksi.jumlah), 0) AS item_terjual')
             ->selectRaw('COALESCE(SUM(detail_transaksi.sub_total), 0) AS pendapatan')
-            ->selectRaw('SUM(CASE WHEN detail_transaksi.harga_modal_snapshot IS NULL THEN 1 ELSE 0 END) AS baris_tanpa_modal')
-            ->selectRaw('COALESCE(SUM(CASE WHEN detail_transaksi.harga_modal_snapshot IS NOT NULL THEN detail_transaksi.sub_total ELSE 0 END), 0) AS pendapatan_bermodal')
-            ->selectRaw('COALESCE(SUM(detail_transaksi.harga_modal_snapshot * detail_transaksi.jumlah), 0) AS hpp')
+            ->selectRaw('SUM(CASE WHEN COALESCE(detail_transaksi.harga_modal_snapshot, stok.harga_modal) IS NULL THEN 1 ELSE 0 END) AS baris_tanpa_modal')
+            ->selectRaw('COALESCE(SUM(CASE WHEN COALESCE(detail_transaksi.harga_modal_snapshot, stok.harga_modal) IS NOT NULL THEN detail_transaksi.sub_total ELSE 0 END), 0) AS pendapatan_bermodal')
+            ->selectRaw('COALESCE(SUM(COALESCE(detail_transaksi.harga_modal_snapshot, stok.harga_modal, 0) * detail_transaksi.jumlah), 0) AS hpp')
             ->first();
 
         $totalBaris = (int) ($baris->total_baris ?? 0);
@@ -261,7 +296,7 @@ class RekapService
         $labaKotor = $pendapatanBermodal - $hpp;
         $pengeluaranOperasional = Schema::hasTable('pengeluaran_operasional')
             ? (float) DB::table('pengeluaran_operasional')
-                ->whereBetween('tanggal', [$dari, $sampai])
+                ->whereBetween('tanggal', [$dari.' 00:00:00', $sampai.' 23:59:59'])
                 ->sum('nominal')
             : 0.0;
         $netProfit = $labaKotor - $pengeluaranOperasional;
