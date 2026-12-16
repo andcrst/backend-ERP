@@ -34,7 +34,9 @@ class PengadaanItemResource extends JsonResource
             'jumlah_diterima' => (int) $this->jumlah_diterima,
             'sisa' => $this->sisa(),
             'sisa_belum_diterima' => $this->sisa(),
-            'perkiraan_harga' => $this->perkiraan_harga === null ? null : (int) $this->perkiraan_harga,
+            'perkiraan_harga' => ($this->perkiraan_harga !== null && (int) $this->perkiraan_harga > 0)
+                ? (int) $this->perkiraan_harga
+                : ($this->whenLoaded('produk', fn () => $this->produk?->harga_modal === null ? null : (int) $this->produk->harga_modal) ?? null),
             'catatan' => $this->catatan,
             'catatan_penerimaan' => $this->catatan_penerimaan,
         ];
