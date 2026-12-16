@@ -7,6 +7,7 @@ use App\Models\PengeluaranOperasional;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class PengeluaranOperasionalController extends Controller
 {
@@ -49,8 +50,15 @@ class PengeluaranOperasionalController extends Controller
             'metode_pembayaran' => ['nullable', 'string', 'max:30'],
         ]);
 
+        $rawTanggal = $validated['tanggal'] ?? null;
+        $tanggal = match (true) {
+            $rawTanggal === null || trim((string) $rawTanggal) === '' => now('Asia/Jakarta'),
+            strlen(trim((string) $rawTanggal)) <= 10 => Carbon::parse((string) $rawTanggal.' '.now('Asia/Jakarta')->format('H:i:s'), 'Asia/Jakarta'),
+            default => Carbon::parse((string) $rawTanggal)->setTimezone('Asia/Jakarta'),
+        };
+
         $expense = PengeluaranOperasional::create([
-            'tanggal' => $validated['tanggal'] ?? now()->toDateString(),
+            'tanggal' => $tanggal,
             'kategori' => $validated['kategori'],
             'deskripsi' => $validated['deskripsi'],
             'keterangan' => $validated['keterangan'] ?? null,
@@ -102,7 +110,7 @@ class PengeluaranOperasionalController extends Controller
     {
         return [
             'id' => $item->id,
-            'tanggal' => $item->tanggal?->toDateString(),
+            'tanggal' => $item->tanggal?->setTimezone('Asia/Jakarta')->toIso8601String(),
             'kategori' => $item->kategori,
             'deskripsi' => $item->deskripsi,
             'keterangan' => $item->keterangan,
@@ -113,8 +121,8 @@ class PengeluaranOperasionalController extends Controller
                 'id' => $item->pencatat->id,
                 'name' => $item->pencatat->name,
             ] : null,
-            'created_at' => $item->created_at?->toIso8601String(),
-            'updated_at' => $item->updated_at?->toIso8601String(),
+            'created_at' => $item->created_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
+            'updated_at' => $item->updated_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
         ];
     }
 }

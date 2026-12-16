@@ -36,15 +36,18 @@ class PengadaanController extends Controller
             ->when(
                 $request->query('status'),
                 function ($q, $s) {
-                    $statuses = array_values(array_filter(array_map('trim', explode(',', (string) $s))));
+                    $statuses = array_values(array_filter(array_map(
+                        fn ($item) => strtoupper(trim($item)),
+                        explode(',', (string) $s),
+                    )));
+                    if ($statuses === [] || in_array('SEMUA', $statuses, true) || in_array('ALL', $statuses, true)) {
+                        return $q;
+                    }
                     return count($statuses) > 1 ? $q->whereIn('status', $statuses) : $q->where('status', $statuses[0]);
                 },
-                fn ($q) => $q->whereIn('status', [
-                    StatusPengadaan::Diajukan->value,
-                    StatusPengadaan::DiterimaSebagian->value,
-                ]),
             )
-            ->orderBy('tanggal_pengadaan')
+            ->orderByDesc('tanggal_pengadaan')
+            ->orderByDesc('id_pengadaan')
             ->paginate($perPage)
             ->through(fn (Pengadaan $item) => new PengadaanResource($item));
 

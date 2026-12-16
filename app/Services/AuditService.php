@@ -43,6 +43,8 @@ class AuditService
 
     public const PAYROLL_GENERATE = 'PAYROLL_GENERATE';
 
+    public const PAYROLL_APPROVE_OWNER = 'PAYROLL_APPROVE_OWNER';
+
     public const PAYROLL_BAYAR = 'PAYROLL_BAYAR';
 
     /**

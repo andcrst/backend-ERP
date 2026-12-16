@@ -48,7 +48,7 @@ class RolePermissionSeeder extends Seeder
     private array $roles = [
         'owner' => '*',
         'finance' => [
-            'stok.view', 'kategori.view',
+            'stok.view', 'stok.update', 'kategori.view',
             'pelanggan.view',
             'transaksi.view',
             'finance.dashboard', 'finance.rekap', 'finance.ekspor', 'report.view',

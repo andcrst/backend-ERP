@@ -17,7 +17,16 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('/{payroll}', [PayrollController::class, 'show'])
             ->whereNumber('payroll')
             ->name('api.v1.finance.payroll.show');
+        Route::match(['post', 'patch'], '/{payroll}/approve', [PayrollController::class, 'approve'])
+            ->middleware('role:owner')
+            ->whereNumber('payroll')
+            ->name('api.v1.finance.payroll.approve');
+        Route::match(['post', 'patch'], '/{payroll}/cairkan', [PayrollController::class, 'bayar'])
+            ->middleware('role:finance')
+            ->whereNumber('payroll')
+            ->name('api.v1.finance.payroll.cairkan');
         Route::post('/{payroll}/bayar', [PayrollController::class, 'bayar'])
+            ->middleware('role:finance')
             ->whereNumber('payroll')
             ->name('api.v1.finance.payroll.bayar');
     });

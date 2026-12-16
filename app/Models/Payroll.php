@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'status',
     'tanggal_dibayar',
     'diproses_oleh',
+    'approved_by',
+    'approved_at',
     'catatan',
 ])]
 class Payroll extends Model
@@ -42,6 +44,7 @@ class Payroll extends Model
             'gaji_bersih' => 'decimal:2',
             'status' => StatusPayroll::class,
             'tanggal_dibayar' => 'datetime',
+            'approved_at' => 'datetime',
         ];
     }
 

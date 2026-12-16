@@ -151,7 +151,17 @@ class PayrollController extends Controller
             $manualIncentive,
         );
 
-        return ApiResponse::success(new PayrollResource($slip), 'Draf slip gaji berhasil dibuat.', 201);
+        return ApiResponse::success(new PayrollResource($slip), 'Pengajuan slip gaji berhasil dikirim ke Owner untuk persetujuan.', 201);
+    }
+
+    public function approve(Payroll $payroll): JsonResponse
+    {
+        $hasil = $this->payroll->approveByOwner($payroll, (int) auth()->id());
+
+        return ApiResponse::success(
+            new PayrollResource($hasil),
+            'Penggajian berhasil disetujui Owner.',
+        );
     }
 
     public function show(Payroll $payroll): JsonResponse

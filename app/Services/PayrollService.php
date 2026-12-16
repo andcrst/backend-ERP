@@ -6,6 +6,7 @@ use App\Enums\AlasanPengeluaran;
 use App\Enums\StatusBarang;
 use App\Enums\StatusDokumen;
 use App\Enums\StatusPayroll;
+use App\Enums\UserRole;
 use App\Exceptions\ApiException;
 use App\Models\Payroll;
 use App\Models\Pengiriman;
@@ -155,7 +156,7 @@ class PayrollService
                 'total_insentif' => $totalInsentif,
                 'total_potongan' => round($potongan, 2),
                 'gaji_bersih' => $gajiBersih,
-                'status' => StatusPayroll::Draft->value,
+                'status' => StatusPayroll::MenungguApprovalOwner->value,
                 'catatan' => $catatan,
             ]);
 
@@ -172,12 +173,83 @@ class PayrollService
                 auth()->id(),
             );
 
+            $nomorSlip = $payroll->nomor_slip;
+            $slipId = (string) $payroll->id;
+            DB::afterCommit(function () use ($nomorSlip, $slipId): void {
+                $this->fcm->sendToRole(
+                    UserRole::Owner,
+                    'Pengajuan Penggajian Baru',
+                    "Slip gaji {$nomorSlip} menunggu persetujuan Owner.",
+                    [
+                        'type' => 'payroll_approval_needed',
+                        'reference_id' => $slipId,
+                        'target_route' => '/owner/payroll',
+                    ],
+                );
+            });
+
             return $payroll->load(['user:id,name,email,role', 'diprosesOleh:id,name']);
         });
     }
 
     /**
-     * Bayar slip gaji -> status DIBAYAR + catat OPEX GAJI_KARYAWAN ke pengeluaran & audit_log.
+     * Approval penggajian tahap 1 oleh Owner -> status DISETUJUI_OWNER + notif ke Finance.
+     */
+    public function approveByOwner(Payroll $payroll, int $ownerUserId): Payroll
+    {
+        return DB::transaction(function () use ($payroll, $ownerUserId): Payroll {
+            /** @var Payroll $slip */
+            $slip = Payroll::query()->with('user:id,name')->lockForUpdate()->findOrFail($payroll->id);
+
+            if (! $slip->status->dapatDisetujuiOwner()) {
+                throw new ApiException(
+                    'Slip gaji tidak dapat disetujui pada status saat ini.',
+                    'VALIDATION_ERROR',
+                    422,
+                    ['status' => ['Status saat ini: '.$slip->status->value]],
+                );
+            }
+
+            $sebelum = ['status' => $slip->status->value];
+
+            $slip->forceFill([
+                'status' => StatusPayroll::DisetujuiOwner->value,
+                'approved_by' => $ownerUserId,
+                'approved_at' => now(),
+            ])->save();
+
+            $this->audit->catat(
+                AuditService::PAYROLL_APPROVE_OWNER,
+                $slip,
+                $sebelum,
+                [
+                    'status' => StatusPayroll::DisetujuiOwner->value,
+                    'nomor_slip' => $slip->nomor_slip,
+                ],
+                $ownerUserId,
+            );
+
+            $nomorSlip = $slip->nomor_slip;
+            $slipId = (string) $slip->id;
+            DB::afterCommit(function () use ($nomorSlip, $slipId): void {
+                $this->fcm->sendToRole(
+                    UserRole::Finance,
+                    'Penggajian Disetujui Owner',
+                    "Slip gaji {$nomorSlip} telah disetujui Owner dan siap dicairkan.",
+                    [
+                        'type' => 'payroll_approved',
+                        'reference_id' => $slipId,
+                        'target_route' => '/finance/payroll',
+                    ],
+                );
+            });
+
+            return $slip->refresh()->load(['user:id,name,email,role', 'diprosesOleh:id,name']);
+        });
+    }
+
+    /**
+     * Bayar/cairkan slip gaji -> status DICAIRKAN + catat OPEX GAJI_KARYAWAN ke pengeluaran & audit_log.
      */
     public function processPayment(Payroll $payroll, int $financeUserId): Payroll
     {
@@ -186,9 +258,18 @@ class PayrollService
             $slip = Payroll::query()->with('user:id,name')->lockForUpdate()->findOrFail($payroll->id);
 
             if ($slip->status->sudahDibayar()) {
-                throw new ApiException('Slip gaji ini sudah dibayar.', 'VALIDATION_ERROR', 422, [
-                    'status' => ['Slip gaji sudah berstatus DIBAYAR.'],
+                throw new ApiException('Slip gaji ini sudah dicairkan.', 'VALIDATION_ERROR', 422, [
+                    'status' => ['Slip gaji sudah berstatus '.$slip->status->value.'.'],
                 ]);
+            }
+
+            if (! $slip->status->dapatDicairkan()) {
+                throw new ApiException(
+                    'Slip gaji harus disetujui Owner terlebih dahulu sebelum dicairkan.',
+                    'VALIDATION_ERROR',
+                    422,
+                    ['status' => ['Menunggu persetujuan Owner.']],
+                );
             }
 
             $nominal = round((float) $slip->gaji_bersih, 2);
@@ -203,7 +284,7 @@ class PayrollService
             $waktu = now();
 
             $slip->forceFill([
-                'status' => StatusPayroll::Dibayar->value,
+                'status' => StatusPayroll::Dicairkan->value,
                 'tanggal_dibayar' => $waktu,
                 'diproses_oleh' => $financeUserId,
             ])->save();
@@ -231,7 +312,7 @@ class PayrollService
                 $slip,
                 $sebelum,
                 [
-                    'status' => StatusPayroll::Dibayar->value,
+                    'status' => StatusPayroll::Dicairkan->value,
                     'nomor_slip' => $slip->nomor_slip,
                     'gaji_bersih' => $nominal,
                     'id_pengeluaran' => $pengeluaran->id_pengeluaran,

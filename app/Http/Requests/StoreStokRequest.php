@@ -12,6 +12,20 @@ class StoreStokRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $merge = [];
+        if ($this->has('harga_jual') && ! $this->has('harga')) {
+            $merge['harga'] = $this->input('harga_jual');
+        }
+        if ($this->has('harga_beli') && ! $this->has('harga_modal')) {
+            $merge['harga_modal'] = $this->input('harga_beli');
+        }
+        if ($merge !== []) {
+            $this->merge($merge);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */

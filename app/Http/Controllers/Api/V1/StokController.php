@@ -89,8 +89,19 @@ class StokController extends Controller
 
     public function update(StoreStokRequest $request, Stok $stok): JsonResponse
     {
+        $user = $request->user();
+        $role = strtoupper((string) ($user?->role?->value ?? $user?->role));
+        $isFinanceOnly = ($role === 'FINANCE' || ($user?->hasRole('finance') ?? false))
+            && $role !== 'OWNER'
+            && ! ($user?->hasAnyRole(['owner', 'warehouse']) ?? false);
+
+        // Finance hanya boleh memperbarui harga beli (harga_modal) dan harga jual (harga).
+        $payload = $isFinanceOnly
+            ? $request->safe()->only(['harga', 'harga_modal'])
+            : $request->safe()->except('kuantitas', 'kuantitas_awal');
+
         // `kuantitas` sudah ditolak oleh FormRequest (prohibited) — D-09.
-        $stok->fill($request->safe()->except('kuantitas', 'kuantitas_awal'))->save();
+        $stok->fill($payload)->save();
 
         return ApiResponse::success(
             new StokResource($stok->refresh()->load('kategori:id_kategori,nama_kategori')),
