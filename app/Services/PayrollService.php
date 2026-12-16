@@ -55,7 +55,11 @@ class PayrollService
             ];
         }
 
-        $tarif = max(0.0, (float) ($this->pengaturan->ambil('insentif_gudang_per_aktivitas') ?? config('erp.payroll.insentif_per_pengiriman', 0)));
+        $tarif = max(0.0, (float) (
+            $this->pengaturan->ambil('insentif_driver_per_antar')
+            ?: $this->pengaturan->ambil('insentif_gudang_per_aktivitas')
+            ?? config('erp.payroll.insentif_per_pengiriman', 0)
+        ));
         // Hanya hitung pengantaran yang benar-benar dijalankan oleh petugas (`driver_id`)
         // dan sudah diverifikasi Finance agar tidak terjadi insentif ganda via `assigned_by`.
         $deliveries = Pengiriman::query()
@@ -68,9 +72,11 @@ class PayrollService
         $list = $deliveries->map(fn (Pengiriman $item): array => [
             'nomor_pengiriman' => $item->nomor_pengiriman,
             'waktu_selesai' => $item->waktu_selesai?->toIso8601String(),
-            'insentif_driver' => (float) $item->insentif_driver ?: $tarif,
+            'insentif_driver' => $tarif > 0 ? $tarif : (float) $item->insentif_driver,
         ])->all();
-        $total = round(array_sum(array_column($list, 'insentif_driver')), 2);
+        $total = $tarif > 0
+            ? round($jumlahPengantaran * $tarif, 2)
+            : round(array_sum(array_column($list, 'insentif_driver')), 2);
 
         return [
             'jumlah_pengantaran' => $jumlahPengantaran,

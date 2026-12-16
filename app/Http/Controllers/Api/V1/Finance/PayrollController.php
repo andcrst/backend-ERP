@@ -8,6 +8,7 @@ use App\Http\Resources\PayrollResource;
 use App\Models\Payroll;
 use App\Models\User;
 use App\Services\PayrollService;
+use App\Services\PengaturanService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,10 @@ use Illuminate\Support\Facades\Schema;
  */
 class PayrollController extends Controller
 {
-    public function __construct(private readonly PayrollService $payroll) {}
+    public function __construct(
+        private readonly PayrollService $payroll,
+        private readonly PengaturanService $pengaturan,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -209,6 +213,36 @@ class PayrollController extends Controller
             'total_insentif' => (float) ($details['total_insentif'] ?? 0),
             'riwayat_delivery' => $details['riwayat_delivery'] ?? [],
         ], 'Pratinjau insentif pengiriman.');
+    }
+
+    public function getTarifInsentif(): JsonResponse
+    {
+        $tarif = (float) (
+            $this->pengaturan->ambil('insentif_driver_per_antar')
+            ?: $this->pengaturan->ambil('insentif_gudang_per_aktivitas')
+            ?? config('erp.payroll.insentif_per_pengiriman', 0)
+        );
+
+        return ApiResponse::success([
+            'tarif_per_pengantaran' => max(0.0, $tarif),
+        ], 'Tarif insentif pengiriman.');
+    }
+
+    public function updateTarifInsentif(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tarif_per_pengantaran' => ['required', 'numeric', 'min:0'],
+        ]);
+        $tarif = (string) round((float) $validated['tarif_per_pengantaran'], 2);
+
+        $this->pengaturan->simpan([
+            'insentif_driver_per_antar' => $tarif,
+            'insentif_gudang_per_aktivitas' => $tarif,
+        ], (int) auth()->id());
+
+        return ApiResponse::success([
+            'tarif_per_pengantaran' => (float) $tarif,
+        ], 'Tarif insentif pengiriman berhasil diperbarui.');
     }
 
     /**
