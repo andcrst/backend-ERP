@@ -50,6 +50,7 @@ class StokController extends Controller
         $data['kode_sku'] = $data['kode_sku'] ?? $this->nomor->generateSku($data['nama_produk']);
         $data['satuan'] = $data['satuan'] ?? 'unit';
         $data['stok_minimum'] = $data['stok_minimum'] ?? (int) config('erp.stok.minimum_default', 5);
+        $data['harga_modal'] = $data['harga_modal'] ?? (int) round(((int) $data['harga']) * 0.85);
 
         // Stok awal (opsional) hanya boleh diisi saat pembuatan produk baru.
         $stokAwal = (int) $request->input('kuantitas_awal', 0);

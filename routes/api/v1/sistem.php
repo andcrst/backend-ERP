@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\V1\Sistem\AuditLogController;
 use App\Http\Controllers\Api\V1\Sistem\PengaturanController;
 use App\Http\Controllers\Api\V1\Sistem\RoleController;
 use App\Http\Controllers\Api\V1\Sistem\UserController;
@@ -46,13 +45,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::put('sistem/role/{role}/permission', [RoleController::class, 'update'])
         ->middleware('permission:role.update')->name('api.v1.sistem.role.permission');
 
-    // --- Audit log ---
-    Route::get('sistem/audit-log', [AuditLogController::class, 'index'])
-        ->middleware('permission:audit.view')->name('api.v1.sistem.audit_log');
-
     // --- Pengaturan toko ---
     Route::get('sistem/pengaturan', [PengaturanController::class, 'show'])
-        ->middleware('permission:pengaturan.view')->name('api.v1.sistem.pengaturan.show');
+        ->name('api.v1.sistem.pengaturan.show');
     Route::put('sistem/pengaturan', [PengaturanController::class, 'update'])
-        ->middleware('permission:pengaturan.update')->name('api.v1.sistem.pengaturan.update');
+        ->middleware('role:owner')->name('api.v1.sistem.pengaturan.update');
 });

@@ -100,6 +100,9 @@ class DashboardService
         $hasil = [];
 
         foreach (JenisPembayaran::cases() as $jenis) {
+            if ($jenis === JenisPembayaran::Tempo) {
+                continue;
+            }
             $hasil[$jenis->value] = $jenis->label();
         }
 

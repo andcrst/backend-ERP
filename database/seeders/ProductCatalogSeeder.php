@@ -53,9 +53,15 @@ class ProductCatalogSeeder extends Seeder
                     continue;
                 }
 
-                $sudahAda = Stok::query()->where('nama_produk', $nama)->exists();
+                $existing = Stok::query()->where('nama_produk', $nama)->first();
+                $hargaModal = (int) round($harga * 0.85);
 
-                if ($sudahAda) {
+                if ($existing !== null) {
+                    $existing->forceFill([
+                        'id_kategori' => $this->idKategori($kategori),
+                        'harga' => $harga,
+                        'harga_modal' => $existing->harga_modal ?? $hargaModal,
+                    ])->save();
                     continue;
                 }
 
@@ -64,6 +70,7 @@ class ProductCatalogSeeder extends Seeder
                     'nama_produk' => $nama,
                     'id_kategori' => $this->idKategori($kategori),
                     'harga' => $harga,
+                    'harga_modal' => $hargaModal,
                     'kuantitas' => 0,
                 ]);
 
