@@ -152,16 +152,7 @@ class OpnameService
             );
         }
 
-        // Pemisahan tugas: pembuat tidak boleh menyetujui (D-04b=B).
         $penyetuju = $idPenyetuju ?? (int) auth()->id();
-
-        if ((int) $opname->id_pengguna === $penyetuju) {
-            throw new ApiException(
-                'Pembuat opname tidak boleh menyetujui hasil hitungnya sendiri.',
-                'FORBIDDEN',
-                403,
-            );
-        }
 
         return DB::transaction(function () use ($opname, $penyetuju): Opname {
             $item = $opname->item()->where('selisih', '<>', 0)->get();
