@@ -63,7 +63,7 @@ class RolePermissionSeeder extends Seeder
             'stok.mutasi', 'stok.penyesuaian',
             'stok.masuk.view', 'stok.masuk.create', 'stok.masuk.posting',
             'stok.keluar.view', 'stok.keluar.create', 'stok.keluar.posting',
-            'stok.opname.create',
+            'stok.opname.create', 'stok.opname.setujui',
             // Pengadaan: gudang mengajukan & menerima (D-19), TIDAK menyetujui.
             'pengadaan.view', 'pengadaan.create',
             'kategori.view', 'kategori.create', 'kategori.update', 'kategori.delete',

@@ -55,11 +55,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::patch('gudang/opname/{opname}/item/{item}', [OpnameController::class, 'hitungItem'])
         ->middleware('permission:stok.opname.create')->name('api.v1.gudang.opname.item');
 
-    // Persetujuan — OWNER + FINANCE saja (D-04b=B).
+    // Persetujuan — OWNER, FINANCE, dan GUDANG.
     Route::post('gudang/opname/{opname}/setujui', [OpnameController::class, 'setujui'])
         ->middleware('permission:stok.opname.setujui')->name('api.v1.gudang.opname.setujui');
 
-    // Pembatalan — OWNER saja.
+    // Pembatalan — OWNER, FINANCE, dan GUDANG.
     Route::post('gudang/opname/{opname}/batalkan', [OpnameController::class, 'batalkan'])
         ->middleware('permission:stok.opname.setujui')->name('api.v1.gudang.opname.batalkan');
 
